@@ -13,7 +13,7 @@ import osmium
 import rasterio
 import requests
 from pyproj import Transformer
-from rasterio.enums import Resampling
+from rasterio.enums import MaskFlags, Resampling
 from rasterio.features import geometry_mask
 from rasterio.transform import from_origin
 from rasterio.vrt import WarpedVRT
@@ -31,6 +31,7 @@ CLMS_URL = ("https://zenodo.org/records/3518038/files/"
 OSM_URL = ("https://download.geofabrik.de/europe/netherlands/noord-brabant/"
            "noord-brabant-190101.osm.pbf")
 OSM_SHA256 = "f05c46becd6b031857501dd7fe22748bb61c56c98d56012c7a68b31c06918d9b"
+CLMS_NODATA = 255
 FOREST = (111, 112, 113, 114, 115, 116, 121, 122, 123, 124, 125, 126)
 LAND_CLASSES = {"forest": FOREST, "cropland": (40,)}
 CRS = "EPSG:32631"  # Native 10 m grid for the Noord-Brabant pilot.
@@ -157,25 +158,36 @@ def osm_features(grids, pbf):
         if len(way.nodes) < 2:
             continue
         line = from_wkb(factory.create_linestring(way))
-        for i in tree.query(line, predicate="intersects"):
-            if way.tags.get("building") not in (None, "no") and line.is_ring:
-                outline = Polygon(line.coords)
-                if outline.is_valid:
+        if way.tags.get("building") not in (None, "no") and line.is_ring:
+            outline = Polygon(line.coords)
+            if outline.is_valid:
+                for i in tree.query(outline, predicate="intersects"):
                     buildings[i].append(project(outline, "EPSG:4326", CRS))
-            if not kind or way.tags.get("area") == "yes" or kind in ("construction", "proposed", "abandoned"):
-                continue
-            width = 15 if kind in ("motorway", "trunk", "motorway_link", "trunk_link") else 7
-            if kind in ("track", "footway", "path", "cycleway", "bridleway", "steps"):
-                width = 4
+        if not kind or way.tags.get("area") == "yes" or kind in ("construction", "proposed", "abandoned"):
+            continue
+        width = 15 if kind in ("motorway", "trunk", "motorway_link", "trunk_link") else 7
+        if kind in ("track", "footway", "path", "cycleway", "bridleway", "steps"):
+            width = 4
+        for i in tree.query(line, predicate="intersects"):
             roads[i].append(project(line.intersection(bounds[i]), "EPSG:4326", CRS).buffer(width))
     return roads, buildings
 
 
 def on_grid(src, grid, masked=False):
+    # An explicit band mask takes precedence over alpha. Apply the source
+    # nodata sentinel after the warp so GDAL preserves the explicit mask.
+    explicit_mask = set(src.mask_flag_enums[0]) <= {MaskFlags.per_dataset}
     with WarpedVRT(src, crs=CRS, transform=grid.transform, width=grid.width,
                    height=grid.height, resampling=Resampling.nearest,
-                   src_nodata=src.nodata, nodata=0) as vrt:
-        return vrt.read(1, masked=masked)
+                   src_nodata=None, src_alpha=-1 if explicit_mask else 0,
+                   dtype="float64", nodata=np.nan) as vrt:
+        values = vrt.read(1)
+    invalid = np.isnan(values)
+    nodata = src.nodatavals[0]
+    if nodata is not None:
+        invalid |= values == nodata
+    values = np.where(invalid, 0, values).astype(src.dtypes[0])
+    return np.ma.array(values, mask=invalid) if masked else values
 
 
 def static_layers(grids, pbf=None, clms=CLMS_URL):
@@ -187,7 +199,10 @@ def static_layers(grids, pbf=None, clms=CLMS_URL):
                 if not shapes:
                     return np.zeros(dims, bool)
                 return geometry_mask(shapes, dims, g.transform, invert=True, all_touched=True)
-            yield on_grid(land, g), touched(corridors), touched(outlines), len(corridors)
+            classes = on_grid(land, g, masked=True)
+            class_dtype = np.result_type(classes.dtype, np.uint8)
+            classes = classes.astype(class_dtype, copy=False).filled(CLMS_NODATA)
+            yield classes, touched(corridors), touched(outlines), len(corridors)
 
 
 def prepare_grids(sites, pbf=None, clms=CLMS_URL):

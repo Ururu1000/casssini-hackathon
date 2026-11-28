@@ -7,8 +7,9 @@ import hashlib
 import json
 import os
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlencode
@@ -25,6 +26,8 @@ from ndvi_sites import CACHE, CLMS_URL, REMOTE_GDAL, ROOT, load_sites, on_grid, 
 THREAD = threading.local()
 MONTHS = range(2, 10)
 MIN_FRACTION = 0.6
+CATALOG_TTL_SECONDS = 3600
+CATALOG_PUBLISH_LAG_DAYS = 7
 MIN_PIXELS = {"site": 5, "control": 20, "placebo": 20}
 SERIES_FIELDS = ["case_id", "cover", "reference_end", "date", "scene_id", "scene_cloud_pct",
                  "site_ndvi", "control_ndvi", "placebo_ndvi", "site_minus_control",
@@ -75,9 +78,15 @@ def catalog(grid, year, month):
     bbox = ",".join(f"{v:.6f}" for v in (west, south, east, north))
     key = signature(SEARCH_URL + bbox)
     path = CACHE / "catalog" / key / f"{year}-{month:02}.json"
-    if path.is_file():
-        return json.loads(path.read_text(encoding="utf-8"))
     last = calendar.monthrange(year, month)[1]
+    # Refresh snapshots collected before the end of the month plus catalog publication lag.
+    complete_after = datetime(year, month, last, tzinfo=UTC) + timedelta(days=1 + CATALOG_PUBLISH_LAG_DAYS)
+    try:
+        cached_at = path.stat().st_mtime
+        if cached_at >= complete_after.timestamp() or time.time() - cached_at < CATALOG_TTL_SECONDS:
+            return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        pass
     start, end = f"{year}-{month:02}-01T00:00:00Z", f"{year}-{month:02}-{last}T23:59:59Z"
     url = SEARCH_URL + "?" + urlencode({"collections": "sentinel-2-l2a", "bbox": bbox,
                                           "datetime": start + "/" + end, "limit": 100})
@@ -106,8 +115,11 @@ def band(scene, name, grid):
 
 def measure(grid, scene):
     key = signature(str(grid.bounds))
-    stem = CACHE / "chips" / key / signature(scene["id"] + scene["assets"]["red"]["href"])
-    scl_path, ndvi_path = stem.with_suffix(".scl.npy"), stem.with_suffix(".ndvi.npy")
+    directory = CACHE / "chips" / key / signature(scene["id"])
+    scl_key = signature(json.dumps(scene["assets"]["scl"], sort_keys=True))
+    ndvi_key = signature(json.dumps([scene["assets"], scene["offset_applied"]], sort_keys=True))
+    scl_path = directory / f"{scl_key}.scl.npy"
+    ndvi_path = directory / f"{ndvi_key}.ndvi.npy"
     if scl_path.is_file():
         scl = np.load(scl_path, allow_pickle=False)
     else:

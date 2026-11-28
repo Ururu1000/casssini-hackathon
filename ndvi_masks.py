@@ -8,9 +8,10 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import rasterio
 from rasterio.transform import from_origin
+from rasterio.warp import transform_bounds
 from shapely.geometry import box
 
-from ndvi_sites import CLMS_URL, CRS, FOREST, Grid, project, static_layers
+from ndvi_sites import CLMS_NODATA, CLMS_URL, CRS, FOREST, Grid, static_layers
 
 
 def masks_for_bbox(bbox, *, pbf=None, clms=CLMS_URL):
@@ -18,8 +19,8 @@ def masks_for_bbox(bbox, *, pbf=None, clms=CLMS_URL):
     w, s, e, n = bbox
     if not (-180 <= w < e <= 180 and -90 <= s < n <= 90):
         raise ValueError("bbox is west south east north in WGS84")
-    area = project(box(w, s, e, n), "EPSG:4326", CRS)
-    w, s, e, n = area.bounds
+    w, s, e, n = transform_bounds("EPSG:4326", CRS, *bbox)
+    area = box(w, s, e, n)
     w, s, e, n = (10 * math.floor(w / 10), 10 * math.floor(s / 10),
                   10 * math.ceil(e / 10), 10 * math.ceil(n / 10))
     transform = from_origin(w, n, 10, 10)
@@ -42,12 +43,10 @@ def main():
     with TemporaryDirectory(dir=args.output.parent) as tmp:
         path = Path(tmp) / "mask.tif"
         with rasterio.open(path, "w", driver="GTiff", width=width, height=height, count=3,
-                           crs=CRS, transform=aff, dtype="uint8", nodata=255, compress="deflate") as dst:
+                           crs=CRS, transform=aff, dtype="uint8", nodata=CLMS_NODATA,
+                           compress="deflate") as dst:
             for i, key in enumerate(("landcover", "roads", "buildings"), 1):
-                values = masks[key]
-                if key == "landcover":
-                    values = np.where(values == 0, 255, values)
-                dst.write(values.astype("uint8"), i)
+                dst.write(masks[key].astype("uint8"), i)
                 dst.set_band_description(i, key)
             dst.update_tags(landcover_source=args.landcover,
                             osm_source=str(args.roads or "Geofabrik Noord-Brabant 2019-01-01"),

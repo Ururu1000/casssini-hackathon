@@ -1,6 +1,7 @@
 """Score a measured footprint against its neighbours and earlier seasonal observations."""
 
 import argparse
+import calendar
 import csv
 import json
 from collections import defaultdict
@@ -19,15 +20,18 @@ MIN_REFERENCE_DATES = 5
 MIN_DROP = 0.10
 MIN_SPATIAL_GAP = 0.05
 MAX_REPEAT_DAYS = 45
+THRESHOLD_TOLERANCE = 1e-12
 SCORE_FIELDS = ["case_id", "cover", "role", "date", "scene_id", "status", "reference_dates",
                 "reference_years", "ndvi", "control_ndvi", "gap", "baseline_ndvi", "baseline_gap",
                 "gap_drop", "site_drop", "gap_threshold", "raw_candidate", "episode_start"]
 
 
 def seasonal_distance(a, b):
-    # A leap-year template keeps February 29 and compares dates across New Year.
-    i, j = a.replace(year=2000).timetuple().tm_yday, b.replace(year=2000).timetuple().tm_yday
-    return min(abs(i - j), 366 - abs(i - j))
+    # Compare in the reference year's calendar, using February 28 when it has no February 29.
+    last_day = calendar.monthrange(a.year, b.month)[1]
+    target = b.replace(year=a.year, day=min(b.day, last_day))
+    distance = abs((a - target).days)
+    return min(distance, 365 + calendar.isleap(a.year) - distance)
 
 
 def benchmark(refs, day):
@@ -78,8 +82,9 @@ def score_site(observations, role):
                 item["status"] = "insufficient_history"
                 if "baseline_gap" in ref:
                     gap_drop, site_drop = ref["baseline_gap"] - gap, ref["baseline_ndvi"] - value
-                    candidate = (gap <= -MIN_SPATIAL_GAP and gap_drop >= ref["gap_threshold"]
-                                 and site_drop >= MIN_DROP)
+                    candidate = (gap <= -MIN_SPATIAL_GAP + THRESHOLD_TOLERANCE
+                                 and gap_drop >= ref["gap_threshold"] - THRESHOLD_TOLERANCE
+                                 and site_drop >= MIN_DROP - THRESHOLD_TOLERANCE)
                     item.update(gap_drop=gap_drop, site_drop=site_drop, raw_candidate=int(candidate))
                     item["status"] = "within_thresholds"
                     if raw["cover"] == "cropland":
@@ -91,7 +96,7 @@ def score_site(observations, role):
             item["episode_start"] = first.isoformat()
             item["status"] = "alert" if (day - first).days >= 5 else "watch"
             previous = day
-        else:
+        elif item["status"] == "within_thresholds":
             first = previous = None
         scored.append({k: round(v, 5) if isinstance(v, float) else v for k, v in item.items()})
     return scored
@@ -108,17 +113,21 @@ def evaluate(rows):
 def alert_areas(scores, sites):
     groups = defaultdict(list)
     for row in scores:
-        if row["role"] == "site" and row["status"] == "alert":
+        if row["role"] == "site" and row["status"] in ("watch", "alert"):
             groups[(row["case_id"], row["episode_start"])].append(row)
     outlines = {s.case_id: s.geometry for s in sites}
     features = []
     for (cid, first), rows in sorted(groups.items()):
+        confirmed = next((row for row in rows if row["status"] == "alert"), None)
+        if confirmed is None:
+            continue
         if cid not in outlines:
             raise ValueError("No study geometry for " + cid)
         features.append({"type": "Feature", "geometry": mapping(outlines[cid]),
                          "properties": {"case_id": cid, "kind": "vegetation_change_for_inspection",
-                                        "first_candidate": first, "confirmed_on": rows[0]["date"],
-                                        "last_observed": rows[-1]["date"], "confirmation_scene": rows[0]["scene_id"],
+                                        "first_candidate": first, "confirmed_on": confirmed["date"],
+                                        "last_observed": rows[-1]["date"],
+                                        "confirmation_scene": confirmed["scene_id"],
                                         "max_gap_drop": max(r["gap_drop"] for r in rows)}})
     return {"type": "FeatureCollection", "features": features}
 

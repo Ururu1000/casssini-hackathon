@@ -12,7 +12,7 @@ from rasterio.features import shapes
 from shapely.geometry import mapping, shape
 from shapely.ops import unary_union
 
-from ndvi_sites import CACHE, CRS, load_sites, prepare_grids, project
+from ndvi_sites import CACHE, CLMS_URL, CRS, load_sites, prepare_grids, project
 from ndvi_timeseries import MIN_FRACTION, MIN_PIXELS, SERIES_FIELDS, atomic_write, write_csv
 
 BACKEND = "https://openeo.dataspace.copernicus.eu/openeo/1.2"
@@ -86,13 +86,15 @@ def main():
     parser.add_argument("--start", required=True, type=date.fromisoformat)
     parser.add_argument("--end", required=True, type=date.fromisoformat, help="Exclusive")
     parser.add_argument("--sites", type=Path)
+    parser.add_argument("--roads", type=Path, help="Local historical OSM PBF covering the site")
+    parser.add_argument("--landcover", default=CLMS_URL, help="CLMS LC100 discrete classes, 2018")
     parser.add_argument("--out-dir", type=Path, default=CACHE / "openeo")
     parser.add_argument("--execute", action="store_true", help="Run using a saved CDSE/OIDC login")
     args = parser.parse_args()
     sites = [s for s in load_sites(args.sites) if s.case_id == args.case]
     if len(sites) != 1 or args.start >= args.end:
         parser.error("Select one existing site and a non-empty date interval")
-    (grid,) = prepare_grids(sites)
+    (grid,) = prepare_grids(sites, args.roads, args.landcover)
     connection = openeo.connect(BACKEND)
     jobs, roles = graphs(connection, grid, args.start.isoformat(), args.end.isoformat())
     if args.execute:
