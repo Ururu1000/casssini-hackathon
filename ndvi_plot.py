@@ -19,7 +19,7 @@ PILOT = {
     "nl-rijsbergen-2020": ("Rijsbergen · лес", "2020-02-01", "2020-03-31"),
     "nl-baarle-q203-2024": ("Baarle-Nassau Q203 · пашня", "2024-03-20", "2024-03-20"),
     "nl-baarle-r765-2024": ("Baarle-Nassau R765 · пашня", "2024-05-21", "2024-05-21"),
-    "nl-baarle-gorpeind-field-2024": ("Gorpeind · спорная атрибуция", "2024-05-21", "2024-05-21"),
+    "nl-baarle-gorpeind-field-2024": ("Gorpeind · проба навоза на поверхности", "2024-05-21", "2024-05-21"),
 }
 
 
