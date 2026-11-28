@@ -63,6 +63,7 @@ explore_cdse.py    # поиск по STAC + OData без логина: S2, S5P N
 login.py           # openEO вход через браузер (device flow), сохраняет refresh token
 fetch_s2_chip.py   # openEO: фрагмент Sentinel-2 L2A 10 м (B02,B03,B04,B08) -> GeoTIFF + PNG
                    #   .venv/bin/python fetch_s2_chip.py 2026-10-05
+docs/session-context.md  # пересказ первой сессии: как пришли к решениям, открытые вопросы
 data/              # выходные файлы (в .gitignore)
 ```
 
