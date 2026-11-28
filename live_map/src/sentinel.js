@@ -1,4 +1,4 @@
-import { fromCustomClient } from 'geotiff';
+import { GeoTIFF } from 'geotiff';
 import proj4 from 'proj4';
 
 const CDSE = 'https://stac.dataspace.copernicus.eu/v1/search';
@@ -90,34 +90,28 @@ function safeCog(href) {
 
 async function openCog(asset, signal) {
   const url = safeCog(asset.href);
-  const client = {
-    async request({ headers, signal: requestSignal }) {
-      const range = headers.Range.match(/^bytes=(\d+)-(\d+)$/);
-      if (!range) throw new Error('Ожидался один диапазон байтов TIFF.');
-      const signals = [signal, AbortSignal.timeout(25000)];
-      if (requestSignal) signals.push(requestSignal);
-      const response = await fetch(url, { headers, signal: AbortSignal.any(signals) });
-      if (response.status !== 206) {
-        response.body?.cancel().catch(() => {});
-        throw new Error(`Хранилище не вернуло окно GeoTIFF (HTTP ${response.status}).`);
-      }
-      const data = await response.arrayBuffer();
-      const start = Number(range[1]);
-      if (!data.byteLength || data.byteLength > Number(range[2]) - start + 1) {
-        throw new Error('Получен неверный диапазон GeoTIFF.');
-      }
-      // S3 may omit Content-Range from CORS-exposed headers. The server returned HTTP 206
-      // for a single explicit start offset; the response length gives the received end.
-      return {
-        status: response.status, ok: response.ok,
-        getHeader: (name) => response.headers.get(name) ?? (
-          name === 'content-range' ? `bytes ${start}-${start + data.byteLength - 1}/*` : null
-        ),
-        getData: () => data,
-      };
+  const source = {
+    // S3 does not expose Content-Range to all browser origins. Each request asks for a
+    // single range, so the decoder can receive it directly, without parsing that header.
+    fetch(slices, requestSignal) {
+      return Promise.all(slices.map(async ({ offset, length }) => {
+        const signals = [signal, AbortSignal.timeout(25000)];
+        if (requestSignal) signals.push(requestSignal);
+        const headers = { Range: `bytes=${offset}-${offset + length - 1}` };
+        const response = await fetch(url, { headers, signal: AbortSignal.any(signals) });
+        if (response.status !== 206) {
+          response.body?.cancel().catch(() => {});
+          throw new Error(`Хранилище не вернуло окно GeoTIFF (HTTP ${response.status}).`);
+        }
+        const data = await response.arrayBuffer();
+        if (!data.byteLength || data.byteLength > length) {
+          throw new Error('Получен неверный диапазон GeoTIFF.');
+        }
+        return data;
+      }));
     },
   };
-  const tiff = await fromCustomClient(client, { maxRanges: 0, cacheSize: 32 }, signal);
+  const tiff = await GeoTIFF.fromSource(source, {}, signal);
   return tiff.getImage();
 }
 
