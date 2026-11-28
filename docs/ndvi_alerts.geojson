@@ -1,0 +1,44 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4.309872986577581,
+              51.52013318255495
+            ],
+            [
+              4.309859356320682,
+              51.52070837233053
+            ],
+            [
+              4.308922958198579,
+              51.52069973227847
+            ],
+            [
+              4.308936600299555,
+              51.52012454264561
+            ],
+            [
+              4.309872986577581,
+              51.52013318255495
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "case_id": "nl-halsteren-2021",
+        "kind": "vegetation_change_for_inspection",
+        "first_candidate": "2024-08-12",
+        "confirmed_on": "2024-08-17",
+        "last_observed": "2024-09-21",
+        "confirmation_scene": "S2A_31UET_20240817_0_L2A",
+        "max_gap_drop": 0.27757
+      }
+    }
+  ]
+}

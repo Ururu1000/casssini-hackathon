@@ -1,0 +1,9 @@
+# Python 3.12+; versions used for the published pilot results.
+numpy==2.5.5
+rasterio==1.5.2
+requests==2.34.2
+shapely==2.2.0
+pyproj==3.8.0
+osmium==4.3.2
+matplotlib==3.11.2
+openeo==0.54.0
