@@ -32,9 +32,10 @@ from pathlib import Path
 import numpy as np
 from pyproj import Transformer
 from rasterio.enums import Resampling
-from rasterio.features import rasterize, shapes
+from rasterio.features import geometry_mask, rasterize, shapes
 from rasterio.warp import reproject
 from scipy import ndimage
+from shapely import segmentize
 from shapely.geometry import box, mapping, shape
 from shapely.ops import transform as shp_transform, unary_union
 
@@ -42,6 +43,7 @@ from detector import brp, s2
 
 OUT_DIR = Path("data/scan")
 MAD_TO_SIGMA = 1.4826
+MIN_FIELD_FRACTION = 0.60
 
 
 def in_window(day, window):
@@ -58,8 +60,10 @@ def parcel_rasters(bbox_ll, years, grid):
         labels = rasterize(shapes_, out_shape=(grid.height, grid.width), transform=grid.transform,
                            fill=0, dtype="int32") if shapes_ else np.zeros((grid.height, grid.width), "int32")
         # Drop a 1-pixel rim so that mixed edge pixels do not pull the field median.
-        inner = ndimage.grey_erosion(labels, size=3) == labels
-        out[year] = (np.where(inner, labels, -1), parts)
+        neighbours_match = (ndimage.minimum_filter(labels, size=3)
+                            == ndimage.maximum_filter(labels, size=3))
+        rim = (labels > 0) & ~neighbours_match
+        out[year] = (np.where(rim, -1, labels), parts)
     return out
 
 
@@ -115,27 +119,36 @@ def residuals(ndvi, labels, radius_px, forest=None, min_parcel_px=5):
 
 
 def seasonal(values, min_scenes=2):
-    count = np.isfinite(values).sum(axis=0)
-    with np.errstate(all="ignore"):
-        med = np.nanmedian(values, axis=0)
-    med[count < min_scenes] = np.nan
+    supported = np.isfinite(values).sum(axis=0) >= min_scenes
+    med = np.full(values.shape[1:], np.nan, dtype=values.dtype)
+    med[supported] = np.nanmedian(values[:, supported], axis=0)
     return med
+
+
+def same_reference(left, right):
+    """Whether pixels use comparable field or non-field references in two years."""
+    return ((left == 0) & (right == 0)) | ((left > 0) & (right > 0))
 
 
 def scan(bbox_ll, year, window, baseline_years, radius, z_thr, drop_thr, min_pixels,
          sigma_floor, name, use_masks=True, log=print):
+    west, south, east, north = bbox_ll
+    if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+        raise ValueError("bbox is west,south,east,north in WGS84")
+    footprint = segmentize(box(*bbox_ll), max(east - west, north - south) / 32)
+
+    def project_footprint(crs):
+        to_utm = Transformer.from_crs("EPSG:4326", crs, always_xy=True).transform
+        return shp_transform(to_utm, footprint)
+
     first = year - baseline_years
     items = s2.search(bbox_ll, f"{first}-01-01", f"{year + 1}-12-31")
-    tile, items = s2.pick_tile(items)
     items = [it for it in items if in_window(it["properties"]["datetime"][:10], window)]
+    tile, items, grid = s2.pick_tile(items, lambda crs: project_footprint(crs).bounds)
     log(f"{name}: tile {tile}, {len(items)} scenes {first}-{year + 1}, window {window}")
-
-    def bounds_utm(crs):
-        to_utm = Transformer.from_crs("EPSG:4326", crs, always_xy=True).transform
-        return shp_transform(to_utm, box(*bbox_ll)).bounds
-
-    grid = s2.grid_for(items[0], bounds_utm)
     stack = s2.load_stack(items, grid, f"scan-{name}", log=log)
+    aoi = project_footprint(grid.crs)
+    in_aoi = geometry_mask([mapping(aoi)], (grid.height, grid.width), grid.transform, invert=True)
     years = sorted({int(d[:4]) for d in stack.dates})
     fields = parcel_rasters(bbox_ll, years, grid)
     radius_px = int(round(radius / 10))
@@ -156,22 +169,26 @@ def scan(bbox_ll, year, window, baseline_years, radius, z_thr, drop_thr, min_pix
     base_years = [y for y in range(first, year) if y in by_year_r]
     if len(base_years) < 2 or year not in by_year_r:
         raise SystemExit("need the analysis year and at least two baseline years")
-    past = np.stack([by_year_r[y] for y in base_years])
-    with np.errstate(all="ignore"):
-        base_r = np.nanmedian(past, axis=0)
-        sigma = MAD_TO_SIGMA * np.nanmedian(np.abs(past - base_r), axis=0)
-        base_ndvi = np.nanmedian(np.stack([by_year_ndvi[y] for y in base_years]), axis=0)
-    drop = by_year_r[year] - base_r
-    z = drop / np.maximum(np.nan_to_num(sigma, nan=1.0), sigma_floor)
-    nxt = by_year_r.get(year + 1)
-    drop_next = nxt - base_r if nxt is not None else None
-
     labels_now, parts_now = fields[year]
+    past = np.stack([np.where(same_reference(fields[y][0], labels_now), by_year_r[y], np.nan)
+                     for y in base_years])
+    base_r = seasonal(past)
+    sigma = MAD_TO_SIGMA * seasonal(np.abs(past - base_r))
+    past_ndvi = np.stack([by_year_ndvi[y] for y in base_years])
+    base_ndvi = seasonal(np.where(np.isfinite(past), past_ndvi, np.nan))
+    drop = by_year_r[year] - base_r
+    ndvi_drop = base_ndvi - by_year_ndvi[year]
+    z = drop / np.maximum(sigma, sigma_floor)
+    drop_next = None
+    if year + 1 in by_year_r:
+        compatible = same_reference(labels_now, fields[year + 1][0])
+        drop_next = np.where(compatible, by_year_r[year + 1] - base_r, np.nan)
+
     to_ll = Transformer.from_crs(grid.crs, "EPSG:4326", always_xy=True).transform
     features = []
 
     # (1) patches inside fields or in non-field land
-    hit = np.isfinite(z) & (z <= z_thr) & (drop <= drop_thr) & (base_ndvi >= 0.4)
+    hit = in_aoi & (z <= z_thr) & (drop <= drop_thr) & (base_ndvi >= 0.4) & (ndvi_drop > 0)
     lab, n = ndimage.label(hit, structure=np.ones((3, 3)))
     for k in range(1, n + 1):
         region = lab == k
@@ -180,31 +197,39 @@ def scan(bbox_ll, year, window, baseline_years, radius, z_thr, drop_thr, min_pix
             continue
         poly = unary_union([shape(g) for g, v in shapes(region.astype("uint8"), mask=region,
                                                          transform=grid.transform) if v == 1])
-        poly = shp_transform(to_ll, poly)
+        poly = poly.intersection(aoi)
         in_parcel = labels_now[region]
         pid = np.bincount(in_parcel[in_parcel > 0]).argmax() if (in_parcel > 0).any() else 0
         props = {
             "kind": "patch",
             "score": round(float(-np.nanmedian(z[region])), 2),
-            "ndvi_drop": round(float(-np.nanmedian(drop[region])), 3),
+            "ndvi_drop": round(float(np.median(ndvi_drop[region])), 3),
+            "residual_drop": round(float(-np.median(drop[region])), 3),
             "ndvi_now": round(float(np.nanmedian(by_year_ndvi[year][region])), 3),
             "ndvi_baseline": round(float(np.nanmedian(base_ndvi[region])), 3),
-            "area_m2": px * 100,
+            "area_m2": round(poly.area),
             "land": (f"BRP: {parts_now[pid - 1]['crop']}" if pid else
                      ("лес (CLMS), вне полей BRP" if forest is not None and forest[region].mean() > 0.5
                       else "вне полей BRP")),
         }
         if drop_next is not None:
-            props["recovered_next_year"] = bool(np.nanmedian(drop_next[region]) > drop_thr / 2)
-        features.append((poly, props))
+            observed = drop_next[region]
+            if np.count_nonzero(np.isfinite(observed)) * 2 >= px:
+                props["recovered_next_year"] = bool(np.nanmedian(observed) > drop_thr / 2)
+        features.append((shp_transform(to_ll, poly), props))
 
     # (2) whole fields vs fields with the same crop this year
     crop_of = {i + 1: p["code"] for i, p in enumerate(parts_now)}
-    field_ndvi = {}
-    for pid in np.unique(labels_now[labels_now > 0]):
-        vals = by_year_ndvi[year][labels_now == pid]
-        if np.isfinite(vals).sum() >= 20:
+    field_ndvi, field_areas = {}, {}
+    to_utm = Transformer.from_crs("EPSG:4326", grid.crs, always_xy=True).transform
+    pixel_area = abs(grid.transform.determinant)
+    for pid in np.unique(labels_now[in_aoi & (labels_now > 0)]):
+        area = shp_transform(to_utm, parts_now[pid - 1]["geometry"]).area
+        vals = by_year_ndvi[year][in_aoi & (labels_now == pid)]
+        required = max(20, MIN_FIELD_FRACTION * area / pixel_area)
+        if np.isfinite(vals).sum() >= required:
             field_ndvi[pid] = float(np.nanmedian(vals))
+            field_areas[pid] = area
     groups = defaultdict(list)
     for pid, v in field_ndvi.items():
         groups[crop_of[pid]].append(v)
@@ -220,9 +245,7 @@ def scan(bbox_ll, year, window, baseline_years, radius, z_thr, drop_thr, min_pix
             features.append((part["geometry"], {
                 "kind": "field", "score": round(-fz, 2), "ndvi_drop": round(centre - v, 3),
                 "ndvi_now": round(v, 3), "ndvi_baseline": round(centre, 3),
-                "area_m2": int(round(shp_transform(
-                    Transformer.from_crs("EPSG:4326", grid.crs, always_xy=True).transform,
-                    part["geometry"]).area)),
+                "area_m2": round(field_areas[pid]),
                 "land": f"BRP: {part['crop']} (сравнение с {len(peers)} полями той же культуры)",
             }))
 

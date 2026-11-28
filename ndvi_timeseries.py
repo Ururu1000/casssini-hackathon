@@ -5,13 +5,11 @@ import calendar
 import csv
 import hashlib
 import json
-import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from urllib.parse import urlencode
 
 import numpy as np
@@ -21,13 +19,12 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 from halsteren_ndvi import SEARCH_URL, reflectance
+from ndvi_cache import CATALOG_PUBLISH_LAG_DAYS, CATALOG_TTL_SECONDS, atomic_write
 from ndvi_sites import CACHE, CLMS_URL, REMOTE_GDAL, ROOT, load_sites, on_grid, prepare_grids
 
 THREAD = threading.local()
 MONTHS = range(2, 10)
 MIN_FRACTION = 0.6
-CATALOG_TTL_SECONDS = 3600
-CATALOG_PUBLISH_LAG_DAYS = 7
 MIN_PIXELS = {"site": 5, "control": 20, "placebo": 20}
 SERIES_FIELDS = ["case_id", "cover", "reference_end", "date", "scene_id", "scene_cloud_pct",
                  "site_ndvi", "control_ndvi", "placebo_ndvi", "site_minus_control",
@@ -36,21 +33,6 @@ SERIES_FIELDS = ["case_id", "cover", "reference_end", "date", "scene_id", "scene
 COVERAGE_FIELDS = ["case_id", "year", "month", "catalog_dates", "scenes_checked", "usable_dates",
                    "footprint_pixels", "cover_pixels", "road_pixels", "building_pixels", "road_ways",
                    "site_eligible", "control_eligible", "placebo_eligible"]
-
-
-def atomic_write(path, write, binary=False):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    options = {"mode": "wb"} if binary else {"mode": "w", "encoding": "utf-8", "newline": ""}
-    temp = None
-    try:
-        with NamedTemporaryFile(dir=path.parent, delete=False, **options) as f:
-            temp = Path(f.name)
-            write(f)
-        os.replace(temp, path)
-    finally:
-        if temp is not None:
-            temp.unlink(missing_ok=True)
 
 
 def write_csv(path, rows, fields):
