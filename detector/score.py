@@ -34,8 +34,12 @@ def fit_baseline(dates, delta, in_baseline):
     for _ in range(3):  # drop gross outliers (missed clouds) and refit
         coef, *_ = np.linalg.lstsq(x[use], delta[use], rcond=None)
         resid = delta - x @ coef
-        sigma = MAD_TO_SIGMA * np.median(np.abs(resid[use] - np.median(resid[use])))
-        use = use & (np.abs(resid) <= 4 * max(sigma, 0.01))
+        centred = np.abs(resid - np.median(resid[use]))
+        sigma = MAD_TO_SIGMA * np.median(centred[use])
+        inliers = use & (centred <= 4 * max(sigma, 0.01))
+        if inliers.sum() < 12 or np.array_equal(use, inliers):
+            break
+        use = inliers
     sigma = max(sigma, 0.01)  # NDVI noise floor; avoid huge z on very stable sites
     return coef, sigma
 

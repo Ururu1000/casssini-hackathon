@@ -85,17 +85,15 @@ def run_site(site, others, start, end, gap, outer, baseline_gap_days, log=print)
     case = site["case_id"]
     event = iso(site["date_from"])
     baseline_end = (event - timedelta(days=baseline_gap_days)).isoformat()
-    to_ll = lambda crs: Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
     bbox_ll = site["geometry"].buffer(0.01).bounds
     items = s2.search(bbox_ll, start, end)
-    tile, items = s2.pick_tile(items)
-    log(f"{case}: tile {tile}, {len(items)} scenes {start}..{end}")
 
     def bounds_utm(crs):
         to_utm = Transformer.from_crs("EPSG:4326", crs, always_xy=True).transform
         return shp_transform(to_utm, site["geometry"]).buffer(outer + 20).bounds
 
-    grid = s2.grid_for(items[0], bounds_utm)
+    tile, items, grid = s2.pick_tile(items, bounds_utm)
+    log(f"{case}: tile {tile}, {len(items)} scenes {start}..{end}")
     target, ring = masks_for(site, others, grid, gap, outer)
     stack = s2.load_stack(items, grid, case, log=log)
 
@@ -127,7 +125,7 @@ def run_site(site, others, start, end, gap, outer, baseline_gap_days, log=print)
 
     d = np.array(dates)
     after = d >= baseline_end
-    near = (d >= baseline_end) & (d <= (event + timedelta(days=365)).isoformat())
+    near = (d >= event.isoformat()) & (d <= (event + timedelta(days=365)).isoformat())
     alert_dates = d[result["alert"] & after]
     false_alarms = d[result["alert"] & ~after]
     return {
