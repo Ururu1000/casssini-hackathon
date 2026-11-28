@@ -123,6 +123,20 @@ function imageOnGrid(image, grid) {
   return x === fileX && y === fileY && step === fileStep && stepY === fileStepY;
 }
 
+export async function readTrueColor(asset, grid, signal) {
+  const image = await openCog(asset, signal);
+  const [, , right, bottom] = grid.window;
+  if (!imageOnGrid(image, grid) || right > image.getWidth() || bottom > image.getHeight()) {
+    throw new Error('Цветной снимок не совпадает с окном анализа.');
+  }
+  const pixels = await image.readRGB({ window: grid.window, signal });
+  if (!(pixels instanceof Uint8Array || pixels instanceof Uint8ClampedArray)
+    || pixels.length !== grid.width * grid.height * 3) {
+    throw new Error('Неизвестный формат цветного снимка.');
+  }
+  return pixels;
+}
+
 export async function ndviWindow(scene, grid, signal) {
   const { red, nir, scl } = scene.assets;
   if (red['proj:transform']?.slice(0, 6).join() !== grid.transform.slice(0, 6).join()) return null;
@@ -178,7 +192,7 @@ async function usableScenes(candidates, grid, limit, signal, report) {
     report(item.date);
     try {
       const image = await ndviWindow(item.scene, grid, signal);
-      if (image) rows.push({ ...image, date: item.date, id: item.product.id });
+      if (image) rows.push({ ...image, date: item.date, id: item.product.id, visual: item.scene.assets.visual });
       if (rows.length === limit) break;
     } catch (error) {
       signal.throwIfAborted();

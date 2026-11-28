@@ -69,6 +69,7 @@ export function detectChanges({ grid, baseline, recent }) {
         drop: -median(group.map((i) => current[i])), current: median(group.map((i) => latest.values[i])),
         baseline: median(group.map((i) => reference[i])), date: latest.date, sceneId: latest.id,
         previousDate: repeated ? previous.date : null,
+        pixelIndices: group,
       },
     });
   }

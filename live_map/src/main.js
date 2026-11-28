@@ -2,7 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './style.css';
 import { detectChanges } from './detect.js';
-import { currentCatalog, latestProduct, scanSentinel, today } from './sentinel.js';
+import { currentCatalog, latestProduct, readTrueColor, scanSentinel, today } from './sentinel.js';
 import archiveText from '../../docs/ndvi_alerts.geojson?raw';
 import parcelsText from '../../docs/dumping_parcels.geojson?raw';
 import halsterenCandidates from '../../docs/detector_halsteren_2024.geojson?raw';
@@ -10,7 +10,9 @@ import baarleCandidates from '../../docs/detector_baarle_2024.geojson?raw';
 
 const byId = (id) => document.getElementById(id);
 const ui = Object.fromEntries(['map', 'fit', 'pick', 'end', 'region', 'run', 'stop', 'historical', 'context',
-  'auto', 'detector', 'detector-key', 'latest', 'used', 'checked', 'status', 'progress', 'count', 'empty', 'result-list', 'detail']
+  'auto', 'detector', 'detector-key', 'latest', 'used', 'checked', 'status', 'progress', 'count', 'empty', 'result-list', 'detail',
+  'comparison', 'comparison-status', 'comparison-frames', 'comparison-legend', 'comparison-expand',
+  'comparison-modal', 'comparison-modal-close', 'comparison-modal-frames', 'comparison-modal-legend']
   .map((id) => [id, byId(id)]));
 const archive = JSON.parse(archiveText);
 const parcels = JSON.parse(parcelsText);
@@ -41,13 +43,15 @@ const labels = {
   no_catalog: 'За последние 42 дня до выбранной даты каталог не вернул снимков.',
   unmatched: 'Снимки есть в CDSE. Для этой области пока нет совпадающих окон GeoTIFF, покрывающих её целиком.',
   clouds: 'В доступных сценах недостаточно пригодных пикселей. Попробуйте другую дату или область.',
-  short_baseline: 'Пригодные свежие снимки есть. Для сравнения не хватает двух исторических сезонов.',
+  short_baseline: 'Пригодные свежие снимки есть. Для анализа не хватает двух исторических сезонов.',
 };
 
 let area = HOME;
 let running, probe;
 let selecting = false;
 let scannedProduct = null;
+let selectedSignalLayer = null;
+let comparisonData = null;
 
 const leafletBounds = ([west, south, east, north]) => [[south, west], [north, east]];
 const map = L.map(ui.map, { scrollWheelZoom: true });
@@ -191,7 +195,9 @@ const signalsLayer = L.geoJSON(null, {
 }).addTo(map);
 
 function selectSignal({ properties: p }, layer) {
+  selectedSignalLayer = layer;
   signalsLayer.eachLayer((item) => item.setStyle(signalStyle(item === layer, item.feature.properties.previousDate)));
+  drawComparisonChanges();
   for (const button of ui['result-list'].querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.rank === String(p.rank)));
   }
@@ -200,6 +206,11 @@ function selectSignal({ properties: p }, layer) {
     ['Площадь пикселей', formatArea(p.squareMeters)], ['Снижение с учётом фона', formatNDVI(p.drop)],
     ['NDVI на снимке', formatNDVI(p.current)], ['NDVI в прошлые сезоны', formatNDVI(p.baseline)],
   ], `Контур охватывает группу пикселей. Сцена ${p.sceneId}.`, ['Открыть Copernicus Browser', sources.browser]);
+  if (!ui.comparison.hidden) {
+    const link = element('a', 'Сравнить снимки');
+    link.href = '#comparison';
+    ui.detail.append(link);
+  }
 }
 
 function showStatus(message, error = false) {
@@ -207,14 +218,174 @@ function showStatus(message, error = false) {
   ui.status.dataset.error = String(error);
 }
 
+function closeComparisonModal() {
+  if (ui['comparison-modal'].open) ui['comparison-modal'].close();
+  ui['comparison-modal-frames'].replaceChildren();
+  ui['comparison-modal-legend'].hidden = true;
+}
+
 function clearResults() {
+  selectedSignalLayer = null;
+  comparisonData = null;
+  closeComparisonModal();
   signalsLayer.clearLayers();
   ui['result-list'].replaceChildren();
   ui.detail.hidden = true;
+  ui.comparison.hidden = true;
+  ui['comparison-expand'].hidden = true;
+  ui['comparison-frames'].replaceChildren();
+  ui['comparison-legend'].hidden = true;
   ui.count.textContent = '';
   ui.used.textContent = '—';
   ui.empty.hidden = false;
   ui.empty.textContent = 'Запустите сканирование, чтобы сравнить снимки с тем же периодом прошлых лет.';
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function outlinePath(pixelIndices, width) {
+  const group = new Set(pixelIndices);
+  const edges = [];
+  for (const pixel of group) {
+    const x = pixel % width;
+    const y = Math.floor(pixel / width);
+    if (y === 0 || !group.has(pixel - width)) edges.push(`M${x} ${y}h1`);
+    if (!group.has(pixel + width)) edges.push(`M${x} ${y + 1}h1`);
+    if (x === 0 || !group.has(pixel - 1)) edges.push(`M${x} ${y}v1`);
+    if (x === width - 1 || !group.has(pixel + 1)) edges.push(`M${x + 1} ${y}v1`);
+  }
+  return edges.join('');
+}
+
+function drawComparisonChanges() {
+  const wrappers = document.querySelectorAll('.comparison-image[data-has-changes="true"]');
+  if (!wrappers.length) return;
+  for (const wrapper of wrappers) {
+    const overlay = wrapper.querySelector('.comparison-overlay');
+    const context = overlay?.getContext('2d');
+    if (!context) continue;
+    const width = overlay.width;
+    const mask = context.createImageData(width, overlay.height);
+    const basePaths = [];
+    const selectedPaths = [];
+    signalsLayer.eachLayer((layer) => {
+      const isSelected = layer === selectedSignalLayer;
+      const fill = isSelected ? [255, 224, 130, 68] : [255, 148, 40, 44];
+      const pixels = layer.feature.properties.pixelIndices;
+      for (const pixel of pixels) mask.data.set(fill, pixel * 4);
+      const path = outlinePath(pixels, width);
+      if (path) (isSelected ? selectedPaths : basePaths).push(path);
+    });
+    context.putImageData(mask, 0, 0);
+    wrapper.querySelector('.comparison-outline-base')?.setAttribute('d', basePaths.join(' '));
+    wrapper.querySelector('.comparison-outline-selected')?.setAttribute('d', selectedPaths.join(' '));
+  }
+  ui['comparison-legend'].hidden = false;
+  if (ui['comparison-modal'].open) ui['comparison-modal-legend'].hidden = false;
+}
+
+function comparisonFrame(label, date, pixels, { width, height }, showChanges = false, legendId = 'comparison-legend') {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', `${label} · ${date}`);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Браузер не поддерживает отображение снимка.');
+  const frame = context.createImageData(width, height);
+  for (let i = 0, j = 0; i < pixels.length; i += 3, j += 4) {
+    frame.data[j] = pixels[i];
+    frame.data[j + 1] = pixels[i + 1];
+    frame.data[j + 2] = pixels[i + 2];
+    frame.data[j + 3] = 255;
+  }
+  context.putImageData(frame, 0, 0);
+  const image = document.createElement('div');
+  image.className = 'comparison-image';
+  image.append(canvas);
+  if (showChanges) {
+    image.dataset.hasChanges = 'true';
+    const overlay = document.createElement('canvas');
+    overlay.className = 'comparison-overlay';
+    overlay.width = width;
+    overlay.height = height;
+    overlay.setAttribute('aria-hidden', 'true');
+
+    const outlines = document.createElementNS(SVG_NS, 'svg');
+    outlines.setAttribute('class', 'comparison-outlines');
+    outlines.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    outlines.setAttribute('preserveAspectRatio', 'none');
+    outlines.setAttribute('aria-hidden', 'true');
+    const baseOutline = document.createElementNS(SVG_NS, 'path');
+    baseOutline.setAttribute('class', 'comparison-outline-base');
+    const selectedOutline = document.createElementNS(SVG_NS, 'path');
+    selectedOutline.setAttribute('class', 'comparison-outline-selected');
+    outlines.append(baseOutline, selectedOutline);
+
+    canvas.setAttribute('aria-describedby', legendId);
+    image.append(overlay, outlines);
+  }
+  const caption = element('figcaption', label);
+  const time = element('time', date);
+  time.dateTime = date;
+  caption.append(time);
+  const figure = document.createElement('figure');
+  figure.append(image, caption);
+  return figure;
+}
+
+function openComparisonModal() {
+  if (!comparisonData) return;
+  const { beforeDate, before, currentDate, current, grid, hasChanges } = comparisonData;
+  ui['comparison-modal'].style.setProperty('--comparison-aspect', String(grid.width / grid.height));
+  ui['comparison-modal-frames'].replaceChildren(
+    comparisonFrame('Сезонный снимок', beforeDate, before, grid),
+    comparisonFrame('Снимок анализа', currentDate, current, grid, hasChanges, 'comparison-modal-legend'),
+  );
+  ui['comparison-modal-legend'].hidden = !hasChanges;
+  if (!ui['comparison-modal'].open) ui['comparison-modal'].showModal();
+  if (hasChanges) drawComparisonChanges();
+}
+
+async function renderComparison({ recent, baseline, grid }, signal) {
+  const latest = recent?.[0];
+  if (!latest || !baseline?.length) return;
+  const reference = baseline.flat().find(({ visual }) => visual?.href);
+  const status = ui['comparison-status'];
+  ui.comparison.hidden = false;
+  ui['comparison-expand'].hidden = true;
+  status.hidden = false;
+  if (!reference || !latest.visual?.href) {
+    status.textContent = 'Для сравнения не хватает цветных снимков этой области.';
+    return;
+  }
+  status.textContent = 'Загружаем цветные снимки…';
+  try {
+    const [before, current] = await Promise.all([
+      readTrueColor(reference.visual, grid, signal),
+      readTrueColor(latest.visual, grid, signal),
+    ]);
+    signal.throwIfAborted();
+    const hasChanges = signalsLayer.getLayers().length > 0;
+    comparisonData = {
+      beforeDate: reference.date,
+      before,
+      currentDate: latest.date,
+      current,
+      grid,
+      hasChanges,
+    };
+    ui['comparison-frames'].replaceChildren(
+      comparisonFrame('Сезонный снимок', reference.date, before, grid),
+      comparisonFrame('Снимок анализа', latest.date, current, grid, hasChanges),
+    );
+    ui['comparison-expand'].hidden = false;
+    drawComparisonChanges();
+    status.hidden = true;
+  } catch (error) {
+    status.textContent = signal.aborted ? 'Загрузка снимков остановлена.'
+      : `Не удалось загрузить цветные снимки. ${error.message}`;
+  }
 }
 
 function renderResults(result) {
@@ -284,6 +455,7 @@ async function runScan(catalog) {
     const product = displayCatalog(result.catalog);
     scannedProduct = result.latestPixelsAvailable ? product?.id ?? null : null;
     renderResults(result);
+    await renderComparison(result, signal);
   } catch (error) {
     if (controller.signal.aborted) showStatus('Сканирование остановлено.');
     else if (signal.aborted) showStatus('Истекло время ожидания снимков. Повторите проверку.', true);
@@ -338,6 +510,15 @@ ui.detector.addEventListener('change', () => {
 });
 ui.run.addEventListener('click', () => runScan());
 ui.stop.addEventListener('click', () => running?.abort());
+ui['comparison-expand'].addEventListener('click', openComparisonModal);
+ui['comparison-modal-close'].addEventListener('click', () => ui['comparison-modal'].close());
+ui['comparison-modal'].addEventListener('click', (event) => {
+  if (event.target === ui['comparison-modal']) ui['comparison-modal'].close();
+});
+ui['comparison-modal'].addEventListener('close', () => {
+  ui['comparison-modal-frames'].replaceChildren();
+  ui['comparison-modal-legend'].hidden = true;
+});
 ui.region.addEventListener('change', () => {
   if (!regions[ui.region.value]) return;
   changeArea(regions[ui.region.value]);
