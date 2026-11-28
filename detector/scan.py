@@ -31,7 +31,9 @@ from pathlib import Path
 
 import numpy as np
 from pyproj import Transformer
+from rasterio.enums import Resampling
 from rasterio.features import rasterize, shapes
+from rasterio.warp import reproject
 from scipy import ndimage
 from shapely.geometry import box, mapping, shape
 from shapely.ops import transform as shp_transform, unary_union
@@ -61,8 +63,36 @@ def parcel_rasters(bbox_ll, years, grid):
     return out
 
 
-def residuals(ndvi, labels, radius_px, min_parcel_px=5):
-    """NDVI minus field median (inside parcels) or local non-parcel mean (outside)."""
+def static_masks(bbox_ll, grid, log=print):
+    """Roads/buildings (OSM 2019) and forest (CLMS LC100) from ndvi_masks, on our grid.
+
+    Returns None when the masks are unavailable (e.g. outside the Noord-Brabant
+    OSM extract); the scan then runs on BRP alone.
+    """
+    try:
+        from ndvi_masks import masks_for_bbox
+        transform, layers = masks_for_bbox(tuple(bbox_ll))
+    except Exception as error:  # noqa: BLE001 - masks are optional context
+        log(f"  masks unavailable ({type(error).__name__}: {error}); continuing with BRP only")
+        return None
+    out = {}
+    for key in ("roads", "buildings", "forest"):
+        dst = np.zeros((grid.height, grid.width), dtype="uint8")
+        reproject(layers[key].astype("uint8"), dst, src_transform=transform, src_crs="EPSG:32631",
+                  dst_transform=grid.transform, dst_crs=grid.crs, resampling=Resampling.nearest)
+        out[key] = dst.astype(bool)
+    out["excluded"] = out["roads"] | out["buildings"]
+    log(f"  masks: {int(out['excluded'].sum())} road/building px excluded, "
+        f"{int(out['forest'].sum())} forest px")
+    return out
+
+
+def residuals(ndvi, labels, radius_px, forest=None, min_parcel_px=5):
+    """NDVI minus field median (inside parcels) or local non-parcel mean (outside).
+
+    Outside parcels, forest pixels are compared with forest and the rest with
+    the rest when a forest mask is given.
+    """
     ref = np.full(ndvi.shape, np.nan, dtype="float32")
     valid = np.isfinite(ndvi)
     inside = (labels > 0) & valid
@@ -73,12 +103,14 @@ def residuals(ndvi, labels, radius_px, min_parcel_px=5):
         table = np.full(labels.max() + 1, np.nan, dtype="float32")
         table[ids] = np.where(cnt >= min_parcel_px, med, np.nan)
         ref = np.where(labels > 0, table[np.maximum(labels, 0)], np.nan)
-    outside = (labels == 0) & valid
     size = 2 * radius_px + 1
-    total = ndimage.uniform_filter(np.where(outside, ndvi, 0).astype("float64"), size, mode="constant")
-    count = ndimage.uniform_filter(outside.astype("float64"), size, mode="constant")
-    local = np.where(count * size * size >= 30, total / np.maximum(count, 1e-9), np.nan)
-    ref = np.where(labels == 0, local, ref)
+    groups = [np.ones(labels.shape, bool)] if forest is None else [forest, ~forest]
+    for group in groups:
+        outside = (labels == 0) & valid & group
+        total = ndimage.uniform_filter(np.where(outside, ndvi, 0).astype("float64"), size, mode="constant")
+        count = ndimage.uniform_filter(outside.astype("float64"), size, mode="constant")
+        local = np.where(count * size * size >= 30, total / np.maximum(count, 1e-9), np.nan)
+        ref = np.where((labels == 0) & group, local, ref)
     return ndvi - ref
 
 
@@ -91,7 +123,7 @@ def seasonal(values, min_scenes=2):
 
 
 def scan(bbox_ll, year, window, baseline_years, radius, z_thr, drop_thr, min_pixels,
-         sigma_floor, name, log=print):
+         sigma_floor, name, use_masks=True, log=print):
     first = year - baseline_years
     items = s2.search(bbox_ll, f"{first}-01-01", f"{year + 1}-12-31")
     tile, items = s2.pick_tile(items)
@@ -107,12 +139,17 @@ def scan(bbox_ll, year, window, baseline_years, radius, z_thr, drop_thr, min_pix
     years = sorted({int(d[:4]) for d in stack.dates})
     fields = parcel_rasters(bbox_ll, years, grid)
     radius_px = int(round(radius / 10))
+    masks = static_masks(bbox_ll, grid, log) if use_masks else None
+    forest = masks["forest"] if masks else None
+    if masks:
+        # Roads and buildings neither raise alerts nor enter any reference.
+        stack.ndvi[:, masks["excluded"]] = np.nan
 
     by_year_r, by_year_ndvi = {}, {}
     for y in years:
         idx = [i for i, d in enumerate(stack.dates) if int(d[:4]) == y]
         labels = fields[y][0]
-        r = np.stack([residuals(stack.ndvi[i], labels, radius_px) for i in idx])
+        r = np.stack([residuals(stack.ndvi[i], labels, radius_px, forest) for i in idx])
         by_year_r[y] = seasonal(r)
         by_year_ndvi[y] = seasonal(stack.ndvi[idx])
         log(f"  {y}: {len(idx)} scenes")
@@ -153,7 +190,9 @@ def scan(bbox_ll, year, window, baseline_years, radius, z_thr, drop_thr, min_pix
             "ndvi_now": round(float(np.nanmedian(by_year_ndvi[year][region])), 3),
             "ndvi_baseline": round(float(np.nanmedian(base_ndvi[region])), 3),
             "area_m2": px * 100,
-            "land": (f"BRP: {parts_now[pid - 1]['crop']}" if pid else "вне полей BRP"),
+            "land": (f"BRP: {parts_now[pid - 1]['crop']}" if pid else
+                     ("лес (CLMS), вне полей BRP" if forest is not None and forest[region].mean() > 0.5
+                      else "вне полей BRP")),
         }
         if drop_next is not None:
             props["recovered_next_year"] = bool(np.nanmedian(drop_next[region]) > drop_thr / 2)
@@ -240,10 +279,12 @@ def main():
     parser.add_argument("--min-pixels", type=int, default=4, help="min patch size, 10x10 m pixels")
     parser.add_argument("--sigma-floor", type=float, default=0.03)
     parser.add_argument("--name", required=True)
+    parser.add_argument("--no-masks", action="store_true",
+                        help="skip OSM roads/buildings and CLMS forest from ndvi_masks")
     args = parser.parse_args()
     bbox = tuple(float(v) for v in args.bbox.split(","))
     scan(bbox, args.year, tuple(args.window), args.baseline_years, args.radius, args.z, args.drop,
-         args.min_pixels, args.sigma_floor, args.name)
+         args.min_pixels, args.sigma_floor, args.name, use_masks=not args.no_masks)
 
 
 if __name__ == "__main__":
