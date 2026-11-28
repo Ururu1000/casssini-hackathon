@@ -1,0 +1,15 @@
+{
+  "name": "cassini-live-map",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "geotiff": "^2.1.4-beta.0",
+    "leaflet": "^1.9.4",
+    "proj4": "^2.20.4",
+    "vite": "^6.4.1"
+  }
+}
