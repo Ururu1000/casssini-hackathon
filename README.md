@@ -64,6 +64,11 @@ login.py           # openEO вход через браузер (device flow), с
 fetch_s2_chip.py   # openEO: фрагмент Sentinel-2 L2A 10 м (B02,B03,B04,B08) -> GeoTIFF + PNG
                    #   .venv/bin/python fetch_s2_chip.py 2026-10-05
 docs/session-context.md  # пересказ первой сессии: как пришли к решениям, открытые вопросы
+ndvi_*.py          # ряды NDVI и детектор для известных участков, маски CLMS/OSM (docs/ndvi.md)
+detector/          # поиск «участков для проверки» по территории с полями BRP (docs/detector.md)
+                   #   .venv/bin/python -m detector.scan --bbox W,S,E,N --year 2024 --name <name>
+                   #   .venv/bin/python -m detector.ortho <alerts.geojson> <out_dir>  # аэрофото PDOK
+live_map/          # браузерная карта алертов (live_map/README.md)
 data/              # выходные файлы (в .gitignore)
 ```
 
@@ -86,7 +91,12 @@ uv venv .venv && uv pip install --python .venv/bin/python openeo pillow rasterio
       после санации. [Результаты и график](docs/ndvi.md) · [Проверка случаев](docs/case_review.csv)
 - [x] Проверен пилотный детектор для заданных участков с соседним и сезонным контролем,
       SCL, лесом/пашней CLMS и дорогами/зданиями OSM. [Код](ndvi_anomaly.py) · [Маски для интеграции](ndvi_masks.py) · [GeoJSON сигналов](docs/ndvi_alerts.geojson)
-- [ ] Прототип интерфейса: карта алертов «участки для проверки»
+- [x] Поиск «участков для проверки» по территории: пиксель против своего поля BRP и окрестности,
+      поле против полей той же культуры, сезон прошлых лет, восстановление через год.
+      Халстерен: найдена санация места сброса. Барле-Нассау: 18 кандидатов на 11,5 км² пашни,
+      подтверждённые поля не видны. [Метод и результаты](docs/detector.md) ·
+      [Проверка кандидатов по аэрофото](docs/detector_review.md)
+- [x] Прототип интерфейса: карта алертов «участки для проверки» ([live_map](live_map/README.md))
 - [ ] Питч
 
 ## Правила для агентов
