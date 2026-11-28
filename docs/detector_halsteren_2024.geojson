@@ -45,7 +45,10 @@
     "lat": 51.522749,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "yard",
+    "review_note": "Луг у манежа: в 2024–2025 трава выбита до грунта, похоже на выгул лошадей",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -164,7 +167,10 @@
     "lat": 51.520404,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "remediation",
+    "review_note": "Вырубка и выемка грунта на месте ямы с отходами (санация XI–XII 2023)",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   }
  ]

@@ -77,7 +77,10 @@
     "lat": 51.441721,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "yard",
+    "review_note": "Двор предприятия, площадка заставлена",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -132,7 +135,10 @@
     "lat": 51.414276,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "yard",
+    "review_note": "Сад у дома расчищен до грунта; рядом земляные работы",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -203,7 +209,10 @@
     "lat": 51.440718,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "yard",
+    "review_note": "Полоса у конюшни и манежа",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -258,7 +267,10 @@
     "lat": 51.434677,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "construction",
+    "review_note": "Двор за домами, в 2025 новая постройка",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -683,7 +695,10 @@
     "lat": 51.437449,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "construction",
+    "review_note": "Квартал новых домов, строительство 2024–2025",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -1542,7 +1557,10 @@
     "lat": 51.413277,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "agriculture",
+    "review_note": "Временный луг: в 2023 пашня, в 2024 молодой посев",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -1639,7 +1657,10 @@
     "lat": 51.436483,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "unexplained",
+    "review_note": "Полоса в поле у фермы, причина не видна",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -1686,7 +1707,10 @@
     "lat": 51.422163,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "unexplained",
+    "review_note": "Квадратное нарушенное пятно в поле кукурузы в 2024, в 2025 нет",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -1749,7 +1773,10 @@
     "lat": 51.434714,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "unexplained",
+    "review_note": "Тёмное пятно у края поля рядом с домами в 2024",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -2122,7 +2149,10 @@
     "lat": 51.417924,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "agriculture",
+    "review_note": "Временный луг, в 2025 скошен или убран",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -2239,7 +2269,10 @@
     "lat": 51.438342,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "construction",
+    "review_note": "Пустырь расчищен до песка в 2024–2025",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -2302,7 +2335,10 @@
     "lat": 51.435642,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "yard",
+    "review_note": "Участок дома в лесу, изменения в саду",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -2373,7 +2409,10 @@
     "lat": 51.437371,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "construction",
+    "review_note": "Край стройплощадки нового квартала",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -2428,7 +2467,10 @@
     "lat": 51.417188,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "agriculture",
+    "review_note": "Колея или канава поперёк поля кукурузы",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -2483,7 +2525,10 @@
     "lat": 51.439871,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "agriculture",
+    "review_note": "Полоса луга с другим режимом использования",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -2530,7 +2575,10 @@
     "lat": 51.41494,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "construction",
+    "review_note": "Опушка у земляных работ на соседнем поле",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -2935,7 +2983,10 @@
     "lat": 51.425718,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "agriculture",
+    "review_note": "Картофель, неоднородное поле",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   },
   {
@@ -3044,7 +3095,10 @@
     "lat": 51.415862,
     "year": 2024,
     "window": "04-01/09-30",
-    "baseline_years": "2021-2023"
+    "baseline_years": "2021-2023",
+    "review_class": "agriculture",
+    "review_note": "Картофель, зелёное пятно посреди поля в 2024",
+    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
    }
   }
  ]
