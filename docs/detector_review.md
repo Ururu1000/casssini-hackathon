@@ -2,6 +2,8 @@
 
 Каждый кандидат `detector.scan` сверен с аэрофото [PDOK Luchtfoto RGB](https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?SERVICE=WMS&REQUEST=GetCapabilities) (слои `2023_ortho25`, `2024_ortho25`, `2025_ortho25`, 25 см). Так выглядит работа инспектора с выдачей детектора: на одного кандидата уходят секунды, и большинство отсеивается по очевидной причине. Панели строит `detector/ortho.py`, красным обведён контур кандидата.
 
+Аэрофото на панелях: © Samenwerkingsverband Beeldmateriaal Nederland, распространяется через [PDOK](https://www.pdok.nl/introductie/-/article/luchtfoto-pdok) по лицензии [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Контуры кандидатов нанесены поверх снимков. Красные линии внутри контура — это границы исключённых участков (дыр в полигоне).
+
 Классы ниже — визуальная интерпретация снимков, полевой проверки не было. Аэрофото снимают один раз в год, обычно весной или летом. Кратковременное событие между съёмками на них может не попасть.
 
 Классы записаны и в GeoJSON (`docs/detector_halsteren_2024.geojson`, `docs/detector_baarle_2024.geojson`), в свойствах `review_class` и `review_note`. Значения `review_class`: `remediation` (санация), `construction` (стройка, земляные работы, расчистка), `yard` (двор, сад, хозяйственная площадка), `agriculture` (агротехника), `unexplained` (причина не видна, передать на проверку).
