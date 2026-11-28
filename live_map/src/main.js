@@ -29,7 +29,7 @@ const stations = { 'nl-rijsbergen-2020': 'Рейсберген · MDMA в гру
 const sources = {
   halsteren: 'https://www.omwb.nl/nieuws/sanering-grootste-drugslozingsput-van-het-land-van-start',
   browser: 'https://browser.dataspace.copernicus.eu/',
-  detectorReview: 'https://github.com/Ururu1000/casssini-hackathon/blob/fd919dd7f544b6782fc0e3b4f2dc2cf249408f03/docs/detector_review.md',
+  detectorReview: 'https://github.com/Ururu1000/casssini-hackathon/blob/127c2e5/docs/detector_review.md',
 };
 const reviewClasses = new Map([
   ['remediation', { label: 'Санация', color: '#235baf' }],
@@ -347,22 +347,55 @@ function openComparisonModal() {
   if (hasChanges) drawComparisonChanges();
 }
 
+// Historical frames ordered by how clear they are over the change zones
+// (NaN in scene.values marks cloud, shadow or nodata after the SCL mask).
+// Without zones, the share of usable pixels in the whole window decides.
+function rankReferences(baseline) {
+  const zone = [];
+  signalsLayer.eachLayer((layer) => zone.push(...layer.feature.properties.pixelIndices));
+  const clearShare = (scene) => (zone.length
+    ? zone.reduce((count, i) => count + Number.isFinite(scene.values[i]), 0) / zone.length
+    : scene.fraction);
+  return baseline.flat()
+    .filter(({ visual }) => visual?.href)
+    .map((scene, order) => ({ scene, order, clear: clearShare(scene) }))
+    .sort((a, b) => b.clear - a.clear || b.scene.fraction - a.scene.fraction || a.order - b.order)
+    .map(({ scene }) => scene);
+}
+
+// Try the ranked frames one by one: a 404 or a broken COG must not hide the
+// comparison while another historical frame is readable. Abort stops the loop.
+async function firstReadable(candidates, grid, signal) {
+  let lastError = new Error('Нет доступных исторических кадров.');
+  for (const scene of candidates) {
+    signal.throwIfAborted();
+    try {
+      return { scene, pixels: await readTrueColor(scene.visual, grid, signal) };
+    } catch (error) {
+      if (signal.aborted) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
 async function renderComparison({ recent, baseline, grid }, signal) {
+  // The analysis frame stays the scene the change mask was built on.
   const latest = recent?.[0];
   if (!latest || !baseline?.length) return;
-  const reference = baseline.flat().find(({ visual }) => visual?.href);
+  const candidates = rankReferences(baseline);
   const status = ui['comparison-status'];
   ui.comparison.hidden = false;
   ui['comparison-expand'].hidden = true;
   status.hidden = false;
-  if (!reference || !latest.visual?.href) {
+  if (!candidates.length || !latest.visual?.href) {
     status.textContent = 'Для сравнения не хватает цветных снимков этой области.';
     return;
   }
   status.textContent = 'Загружаем цветные снимки…';
   try {
-    const [before, current] = await Promise.all([
-      readTrueColor(reference.visual, grid, signal),
+    const [{ scene: reference, pixels: before }, current] = await Promise.all([
+      firstReadable(candidates, grid, signal),
       readTrueColor(latest.visual, grid, signal),
     ]);
     signal.throwIfAborted();
