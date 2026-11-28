@@ -1,0 +1,186 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "RBG01-C-1546",
+      "properties": {
+        "case_id": "nl-rijsbergen-2020",
+        "parcel_id": "RBG01-C-1546",
+        "source_url": "https://api.pdok.nl/bzk/locatieserver/search/v3_1/lookup?fl=id,identificatie,geometrie_ll&id=pcl-7667d280fd4a5298f60e6cbcb5f20018"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [4.68813, 51.53869],
+            [4.68761, 51.53728],
+            [4.6882, 51.53731],
+            [4.68838, 51.53735],
+            [4.68822, 51.5387],
+            [4.68813, 51.53869]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "BLE01-Q-203",
+      "properties": {
+        "case_id": "nl-baarle-q203-2024",
+        "parcel_id": "BLE01-Q-203",
+        "source_url": "https://api.pdok.nl/bzk/locatieserver/search/v3_1/lookup?fl=id,identificatie,geometrie_ll&id=pcl-dd43684c1aa6b9ca5a13cb53706779cf"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [4.91489, 51.43516],
+            [4.91482, 51.43515],
+            [4.91404, 51.43462],
+            [4.91397, 51.43463],
+            [4.91458, 51.43438],
+            [4.91442, 51.43421],
+            [4.91413, 51.43433],
+            [4.91306, 51.43339],
+            [4.9163, 51.43192],
+            [4.91683, 51.43463],
+            [4.91489, 51.43516]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "BLE01-R-765",
+      "properties": {
+        "case_id": "nl-baarle-r765-2024",
+        "parcel_id": "BLE01-R-765",
+        "source_url": "https://api.pdok.nl/bzk/locatieserver/search/v3_1/lookup?fl=id,identificatie,geometrie_ll&id=pcl-a4077ce8e22f7f573af68b1e39775a2e"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [4.97542, 51.45735],
+            [4.97555, 51.45718],
+            [4.97566, 51.4571],
+            [4.97692, 51.45682],
+            [4.9769, 51.45564],
+            [4.97821, 51.45561],
+            [4.97821, 51.45572],
+            [4.97814, 51.45577],
+            [4.97815, 51.45588],
+            [4.97824, 51.45594],
+            [4.97836, 51.45594],
+            [4.97838, 51.4556],
+            [4.98187, 51.45515],
+            [4.98211, 51.45586],
+            [4.98225, 51.45586],
+            [4.98194, 51.45704],
+            [4.98129, 51.45697],
+            [4.98114, 51.45699],
+            [4.9811, 51.45717],
+            [4.98034, 51.45844],
+            [4.97984, 51.45917],
+            [4.97985, 51.45955],
+            [4.97927, 51.45967],
+            [4.97842, 51.45856],
+            [4.97835, 51.45854],
+            [4.97808, 51.45862],
+            [4.97772, 51.45828],
+            [4.97716, 51.45817],
+            [4.97606, 51.45773],
+            [4.97542, 51.45735]
+          ],
+          [
+            [4.98024, 51.45638],
+            [4.98042, 51.4569],
+            [4.98181, 51.45673],
+            [4.98164, 51.4562],
+            [4.98024, 51.45638]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "BLE01-Q-802",
+      "properties": {
+        "case_id": "nl-baarle-gorpeind-field-2024",
+        "parcel_id": "BLE01-Q-802",
+        "source_url": "https://api.pdok.nl/bzk/locatieserver/search/v3_1/lookup?fl=id,identificatie,geometrie_ll&id=pcl-02f6911d76102a7ce5b1db6ef8a4519c"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [4.90311, 51.42477],
+            [4.90283, 51.42467],
+            [4.90469, 51.42385],
+            [4.90272, 51.42207],
+            [4.90402, 51.42163],
+            [4.90482, 51.42155],
+            [4.90581, 51.4235],
+            [4.90585, 51.42363],
+            [4.90577, 51.42415],
+            [4.90315, 51.42479],
+            [4.90311, 51.42477]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "BLE01-Q-870",
+      "properties": {
+        "case_id": "nl-baarle-gorpeind-field-2024",
+        "parcel_id": "BLE01-Q-870",
+        "source_url": "https://api.pdok.nl/bzk/locatieserver/search/v3_1/lookup?fl=id,identificatie,geometrie_ll&id=pcl-d653e5ad31a0f7181ef2e558314c57ae"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [4.90272, 51.42207],
+            [4.90469, 51.42385],
+            [4.90283, 51.42467],
+            [4.90261, 51.42456],
+            [4.90238, 51.42438],
+            [4.9032, 51.42402],
+            [4.90246, 51.42338],
+            [4.90164, 51.42374],
+            [4.90068, 51.42281],
+            [4.90272, 51.42207]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "BLE01-Q-921",
+      "properties": {
+        "case_id": "nl-baarle-gorpeind-field-2024",
+        "parcel_id": "BLE01-Q-921",
+        "source_url": "https://api.pdok.nl/bzk/locatieserver/search/v3_1/lookup?fl=id,identificatie,geometrie_ll&id=pcl-2252933229db196e0cc212f6e3b78f32"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [4.90319, 51.42481],
+            [4.90315, 51.42479],
+            [4.90577, 51.42415],
+            [4.90559, 51.42513],
+            [4.90407, 51.42551],
+            [4.90355, 51.42503],
+            [4.90328, 51.42485],
+            [4.90331, 51.42483],
+            [4.90322, 51.42479],
+            [4.90319, 51.42481]
+          ]
+        ]
+      }
+    }
+  ]
+}
