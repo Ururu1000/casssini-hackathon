@@ -5,10 +5,12 @@ import { detectChanges } from './detect.js';
 import { currentCatalog, latestProduct, scanSentinel, today } from './sentinel.js';
 import archiveText from '../../docs/ndvi_alerts.geojson?raw';
 import parcelsText from '../../docs/dumping_parcels.geojson?raw';
+import halsterenCandidates from '../../docs/detector_halsteren_2024.geojson?raw';
+import baarleCandidates from '../../docs/detector_baarle_2024.geojson?raw';
 
 const byId = (id) => document.getElementById(id);
 const ui = Object.fromEntries(['map', 'fit', 'pick', 'end', 'region', 'run', 'stop', 'historical', 'context',
-  'auto', 'latest', 'used', 'checked', 'status', 'progress', 'count', 'empty', 'result-list', 'detail']
+  'auto', 'detector', 'detector-key', 'latest', 'used', 'checked', 'status', 'progress', 'count', 'empty', 'result-list', 'detail']
   .map((id) => [id, byId(id)]));
 const archive = JSON.parse(archiveText);
 const parcels = JSON.parse(parcelsText);
@@ -16,7 +18,7 @@ const HOME = [4.300, 51.514, 4.320, 51.526];
 const regions = {
   halsteren: HOME,
   rijsbergen: [4.679, 51.532, 4.697, 51.543],
-  baarle: [4.906, 51.428, 4.925, 51.440],
+  baarle: [4.885, 51.412, 4.935, 51.442],
   hamont: [5.512, 51.267, 5.530, 51.279],
 };
 const stations = { 'nl-rijsbergen-2020': 'Рейсберген · MDMA в грунтовой воде',
@@ -25,7 +27,16 @@ const stations = { 'nl-rijsbergen-2020': 'Рейсберген · MDMA в гру
 const sources = {
   halsteren: 'https://www.omwb.nl/nieuws/sanering-grootste-drugslozingsput-van-het-land-van-start',
   browser: 'https://browser.dataspace.copernicus.eu/',
+  detectorReview: 'https://github.com/Ururu1000/casssini-hackathon/blob/fd919dd7f544b6782fc0e3b4f2dc2cf249408f03/docs/detector_review.md',
 };
+const reviewClasses = new Map([
+  ['remediation', { label: 'Санация', color: '#235baf' }],
+  ['construction', { label: 'Стройка / земляные работы', color: '#925700' }],
+  ['yard', { label: 'Двор / хозяйственная площадка', color: '#693aa6' }],
+  ['agriculture', { label: 'Агротехника', color: '#33723b' }],
+  ['unexplained', { label: 'Причина неясна · участок для проверки', color: '#d00c51' }],
+]);
+const unreviewed = { label: 'Оценка по аэрофото не опубликована', color: '#4a616c' };
 const labels = {
   no_catalog: 'За последние 42 дня до выбранной даты каталог не вернул снимков.',
   unmatched: 'Снимки есть в CDSE. Для этой области пока нет совпадающих окон GeoTIFF, покрывающих её целиком.',
@@ -40,6 +51,8 @@ let scannedProduct = null;
 
 const leafletBounds = ([west, south, east, north]) => [[south, west], [north, east]];
 const map = L.map(ui.map, { scrollWheelZoom: true });
+map.createPane('detectorCandidates').style.zIndex = '410';
+map.createPane('liveSignals').style.zIndex = '420';
 const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxNativeZoom: 19, maxZoom: 20, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
 }).addTo(map);
@@ -61,11 +74,18 @@ function appendLink(parent, name, href) {
   parent.append(link);
 }
 
-function details(title, rows, text, link) {
+function details(title, rows, text, link, footer) {
   const attributes = document.createElement('dl');
   for (const [label, value] of rows) attributes.append(element('dt', label), element('dd', value));
-  ui.detail.replaceChildren(element('h3', title), attributes, element('p', text));
+  ui.detail.replaceChildren(element('h3', title), attributes);
+  if (text) ui.detail.append(element('p', text));
+  if (footer) {
+    const note = element('p', footer);
+    note.className = 'review-source';
+    ui.detail.append(note);
+  }
   if (link) appendLink(ui.detail, ...link);
+  delete ui.detail.dataset.layer;
   ui.detail.hidden = false;
 }
 
@@ -96,11 +116,76 @@ const archiveLayers = L.layerGroup([historicLayer, parcelLayer]).addTo(map);
 
 const formatNDVI = (value) => new Intl.NumberFormat('ru', { maximumFractionDigits: 3 }).format(value);
 const formatArea = (value) => `${new Intl.NumberFormat('ru').format(value)} м²`;
+const optionalNumber = (value, format) => Number.isFinite(value) ? format(value) : '—';
+
+function candidateStyle({ properties: p }) {
+  const { color } = reviewClasses.get(p.review_class) ?? unreviewed;
+  const unexplained = p.review_class === 'unexplained';
+  const field = p.kind === 'field';
+  return {
+    color, fillColor: color, weight: unexplained ? 4 : 2,
+    dashArray: field ? '7 4' : null,
+    fillOpacity: field ? (unexplained ? 0.14 : 0.04) : (unexplained ? 0.55 : 0.22),
+    className: 'detector-feature',
+  };
+}
+
+function showCandidate(region, p) {
+  if (selecting) return;
+  const review = reviewClasses.get(p.review_class) ?? unreviewed;
+  const recovered = p.recovered_next_year === true ? 'Да' : p.recovered_next_year === false ? 'Нет' : 'Нет данных';
+  const ndvi = `${optionalNumber(p.ndvi_baseline, formatNDVI)} → ${optionalNumber(p.ndvi_now, formatNDVI)}`;
+  details(`${region} · кандидат №${p.rank ?? '—'}`, [
+    ['Оценка детектора', optionalNumber(p.score, formatNDVI)],
+    ['Площадь', optionalNumber(p.area_m2, formatArea)],
+    ['Тип', p.kind === 'field' ? 'Контур поля' : p.kind === 'patch' ? 'Пятно' : '—'],
+    ['Местность', p.land ?? '—'], ['NDVI · база и наблюдение', ndvi],
+    ['Восстановление в следующем году', recovered], ['Оценка по аэрофото', review.label],
+  ], p.review_note, ['Отчёт о проверке по аэрофото', sources.detectorReview],
+  p.review_source ?? (review === unreviewed ? null : 'Визуально по аэрофото, без полевой проверки'));
+  ui.detail.dataset.layer = 'detector';
+  ui.detail.scrollIntoView({ block: 'nearest' });
+}
+
+const detectorLayer = L.featureGroup([
+  ['Халстерен', halsterenCandidates], ['Барле‑Нассау', baarleCandidates],
+].map(([region, raw]) => {
+  const { features } = JSON.parse(raw);
+  features.sort((a, b) => Number(a.properties.review_class === 'unexplained')
+    - Number(b.properties.review_class === 'unexplained'));
+  return L.geoJSON(features, {
+    pane: 'detectorCandidates',
+    style: candidateStyle,
+    onEachFeature({ properties: p }, layer) {
+      const review = reviewClasses.get(p.review_class) ?? unreviewed;
+      const label = `${region} · кандидат №${p.rank ?? '—'} · ${review.label}`;
+      layer.bindTooltip(element('span', label));
+      layer.on('click', () => showCandidate(region, p));
+      layer.on('add', () => {
+        const path = layer.getElement();
+        path.setAttribute('tabindex', '0');
+        path.setAttribute('role', 'button');
+        path.setAttribute('aria-label', label);
+        path.onkeydown = (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            showCandidate(region, p);
+          }
+        };
+      });
+    },
+  });
+})).addTo(map);
+const hasUnexplained = detectorLayer.getLayers().some((group) =>
+  group.getLayers().some((layer) => layer.feature.properties.review_class === 'unexplained'));
+ui['detector-key'].hidden = !hasUnexplained;
+
 const signalStyle = (active, repeated) => ({
   color: active ? '#fff0b4' : '#ffac50', weight: active ? 3 : 2, dashArray: repeated ? null : '5 4',
   fillColor: '#f88432', fillOpacity: active ? 0.48 : 0.28,
 });
 const signalsLayer = L.geoJSON(null, {
+  pane: 'liveSignals',
   style: ({ properties }) => signalStyle(false, properties.previousDate),
   onEachFeature(feature, layer) { layer.on('click', () => selectSignal(feature, layer)); },
 }).addTo(map);
@@ -243,6 +328,14 @@ ui.end.value = today();
 fit();
 ui.fit.addEventListener('click', fit);
 ui.context.addEventListener('change', () => ui.context.checked ? archiveLayers.addTo(map) : archiveLayers.remove());
+ui.detector.addEventListener('change', () => {
+  ui['detector-key'].hidden = !ui.detector.checked || !hasUnexplained;
+  if (ui.detector.checked) detectorLayer.addTo(map);
+  else {
+    detectorLayer.remove();
+    if (ui.detail.dataset.layer === 'detector') ui.detail.hidden = true;
+  }
+});
 ui.run.addEventListener('click', () => runScan());
 ui.stop.addEventListener('click', () => running?.abort());
 ui.region.addEventListener('change', () => {

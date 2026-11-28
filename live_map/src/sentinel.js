@@ -6,6 +6,7 @@ const EARTH = 'https://earth-search.aws.element84.com/v1/search';
 const DAY = 86400000;
 const WINDOW = 42;
 const MIN_COVERAGE = 0.45;
+const MAX_WINDOW_PIXELS = 130000;
 const S2_PRODUCT = /^(S2[A-Z])_MSIL2A_(\d{8}T\d{6})_N\d+_R\d+_(T\w{5})_/;
 
 export const today = () => new Date().toISOString().slice(0, 10);
@@ -74,7 +75,7 @@ function gridFor(scene, area) {
   const right = Math.ceil((Math.max(...xs) - x) / step);
   const bottom = Math.ceil((y - Math.min(...ys)) / step);
   const width = right - left, height = bottom - top;
-  if (!(left >= 0 && top >= 0 && right <= columns && bottom <= rows) || width * height > 45000) return null;
+  if (!(left >= 0 && top >= 0 && right <= columns && bottom <= rows) || width * height > MAX_WINDOW_PIXELS) return null;
   return { transform: red['proj:transform'], width, height, step, projection,
     window: [left, top, right, bottom], west: x + left * step, north: y - top * step };
 }
