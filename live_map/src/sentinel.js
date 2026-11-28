@@ -6,6 +6,7 @@ const EARTH = 'https://earth-search.aws.element84.com/v1/search';
 const DAY = 86400000;
 const WINDOW = 42;
 const MIN_COVERAGE = 0.45;
+const MAX_WINDOW_PIXELS = 130000;
 const S2_PRODUCT = /^(S2[A-Z])_MSIL2A_(\d{8}T\d{6})_N\d+_R\d+_(T\w{5})_/;
 
 export const today = () => new Date().toISOString().slice(0, 10);
@@ -74,7 +75,7 @@ function gridFor(scene, area) {
   const right = Math.ceil((Math.max(...xs) - x) / step);
   const bottom = Math.ceil((y - Math.min(...ys)) / step);
   const width = right - left, height = bottom - top;
-  if (!(left >= 0 && top >= 0 && right <= columns && bottom <= rows) || width * height > 45000) return null;
+  if (!(left >= 0 && top >= 0 && right <= columns && bottom <= rows) || width * height > MAX_WINDOW_PIXELS) return null;
   return { transform: red['proj:transform'], width, height, step, projection,
     window: [left, top, right, bottom], west: x + left * step, north: y - top * step };
 }
@@ -120,6 +121,20 @@ function imageOnGrid(image, grid) {
   const [fileX, fileY] = image.getOrigin();
   const [fileStep, fileStepY] = image.getResolution();
   return x === fileX && y === fileY && step === fileStep && stepY === fileStepY;
+}
+
+export async function readTrueColor(asset, grid, signal) {
+  const image = await openCog(asset, signal);
+  const [, , right, bottom] = grid.window;
+  if (!imageOnGrid(image, grid) || right > image.getWidth() || bottom > image.getHeight()) {
+    throw new Error('Цветной снимок не совпадает с окном анализа.');
+  }
+  const pixels = await image.readRGB({ window: grid.window, signal });
+  if (!(pixels instanceof Uint8Array || pixels instanceof Uint8ClampedArray)
+    || pixels.length !== grid.width * grid.height * 3) {
+    throw new Error('Неизвестный формат цветного снимка.');
+  }
+  return pixels;
 }
 
 export async function ndviWindow(scene, grid, signal) {
@@ -177,7 +192,7 @@ async function usableScenes(candidates, grid, limit, signal, report) {
     report(item.date);
     try {
       const image = await ndviWindow(item.scene, grid, signal);
-      if (image) rows.push({ ...image, date: item.date, id: item.product.id });
+      if (image) rows.push({ ...image, date: item.date, id: item.product.id, visual: item.scene.assets.visual });
       if (rows.length === limit) break;
     } catch (error) {
       signal.throwIfAborted();

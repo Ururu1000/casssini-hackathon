@@ -15,13 +15,18 @@ function compare(scene, reference) {
 }
 
 function componentBounds(indices, grid) {
-  const cols = indices.map((i) => i % grid.width);
-  const rows = indices.map((i) => Math.floor(i / grid.width));
-  // The bounded 45,000-pixel grid keeps the spread arguments below the engine limit.
-  const west = grid.west + Math.min(...cols) * grid.step;
-  const east = grid.west + (1 + Math.max(...cols)) * grid.step;
-  const north = grid.north - Math.min(...rows) * grid.step;
-  const south = grid.north - (1 + Math.max(...rows)) * grid.step;
+  let left = grid.width, top = grid.height, right = 0, bottom = 0;
+  for (const i of indices) {
+    const col = i % grid.width, row = Math.floor(i / grid.width);
+    left = Math.min(left, col);
+    right = Math.max(right, col + 1);
+    top = Math.min(top, row);
+    bottom = Math.max(bottom, row + 1);
+  }
+  const west = grid.west + left * grid.step;
+  const east = grid.west + right * grid.step;
+  const north = grid.north - top * grid.step;
+  const south = grid.north - bottom * grid.step;
   return [[west, south], [east, south], [east, north], [west, north], [west, south]]
     .map((point) => grid.projection.inverse(point));
 }
@@ -64,6 +69,7 @@ export function detectChanges({ grid, baseline, recent }) {
         drop: -median(group.map((i) => current[i])), current: median(group.map((i) => latest.values[i])),
         baseline: median(group.map((i) => reference[i])), date: latest.date, sceneId: latest.id,
         previousDate: repeated ? previous.date : null,
+        pixelIndices: group,
       },
     });
   }

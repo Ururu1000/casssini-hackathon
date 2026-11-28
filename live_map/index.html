@@ -22,6 +22,7 @@
         <span><i class="swatch area"></i> Область анализа</span>
         <span><i class="swatch signal"></i> Сигналы прогона</span>
         <span><i class="swatch archive"></i> Архивный слой</span>
+        <span id="detector-key"><i class="swatch unexplained"></i> Кандидаты · причина неясна</span>
       </div>
     </section>
     <aside class="panel" aria-label="Настройки и результаты">
@@ -44,6 +45,7 @@
         </div>
         <label class="toggle"><input id="auto" type="checkbox"> Проверять новые сцены каждые 15 минут</label>
         <label class="toggle"><input id="context" type="checkbox" checked> Показать архивные участки</label>
+        <label class="toggle"><input id="detector" type="checkbox" checked> Кандидаты детектора</label>
       </section>
       <section class="panel-section status-area" aria-labelledby="status-title">
         <h2 id="status-title">Данные Sentinel‑2</h2>
@@ -52,6 +54,20 @@
         <div class="metric"><span>Проверено в UTC</span><strong id="checked">—</strong></div>
         <p id="status" role="status" aria-live="polite">Запрашиваем каталог Copernicus…</p>
         <progress id="progress" hidden aria-label="Выполняется анализ"></progress>
+      </section>
+      <section class="panel-section" id="comparison" aria-labelledby="comparison-title" hidden>
+        <div class="comparison-head">
+          <h2 id="comparison-title">Сравнение снимков Sentinel‑2</h2>
+          <button id="comparison-expand" class="comparison-expand" type="button" hidden aria-label="Открыть снимки крупнее" title="Открыть крупнее">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M10 2h4v4M6 14H2v-4M14 2l-5 5M2 14l5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Крупнее</span>
+          </button>
+        </div>
+        <p id="comparison-status" role="status"></p>
+        <div id="comparison-frames"></div>
+        <p id="comparison-legend" class="comparison-legend" hidden><i class="swatch signal" aria-hidden="true"></i> Участки снижения NDVI</p>
       </section>
       <section class="panel-section results" aria-labelledby="results-title">
         <h2 id="results-title">Участки для проверки <span id="count"></span></h2>
@@ -62,6 +78,16 @@
       <footer class="panel-footer">Снимки и даты — Copernicus. Окна пикселей — Earth Search. Сигналы требуют проверки на месте.</footer>
     </aside>
   </main>
+  <dialog id="comparison-modal" class="comparison-modal" aria-labelledby="comparison-modal-title">
+    <div class="comparison-modal-inner">
+      <header class="comparison-modal-head">
+        <h2 id="comparison-modal-title">Сравнение снимков Sentinel‑2</h2>
+        <button id="comparison-modal-close" class="comparison-expand" type="button" autofocus>Закрыть</button>
+      </header>
+      <div id="comparison-modal-frames" class="comparison-modal-frames"></div>
+      <p id="comparison-modal-legend" class="comparison-legend" hidden><i class="swatch signal" aria-hidden="true"></i> Участки снижения NDVI</p>
+    </div>
+  </dialog>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

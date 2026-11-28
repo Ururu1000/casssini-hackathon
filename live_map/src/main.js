@@ -2,13 +2,17 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './style.css';
 import { detectChanges } from './detect.js';
-import { currentCatalog, latestProduct, scanSentinel, today } from './sentinel.js';
+import { currentCatalog, latestProduct, readTrueColor, scanSentinel, today } from './sentinel.js';
 import archiveText from '../../docs/ndvi_alerts.geojson?raw';
 import parcelsText from '../../docs/dumping_parcels.geojson?raw';
+import halsterenCandidates from '../../docs/detector_halsteren_2024.geojson?raw';
+import baarleCandidates from '../../docs/detector_baarle_2024.geojson?raw';
 
 const byId = (id) => document.getElementById(id);
 const ui = Object.fromEntries(['map', 'fit', 'pick', 'end', 'region', 'run', 'stop', 'historical', 'context',
-  'auto', 'latest', 'used', 'checked', 'status', 'progress', 'count', 'empty', 'result-list', 'detail']
+  'auto', 'detector', 'detector-key', 'latest', 'used', 'checked', 'status', 'progress', 'count', 'empty', 'result-list', 'detail',
+  'comparison', 'comparison-status', 'comparison-frames', 'comparison-legend', 'comparison-expand',
+  'comparison-modal', 'comparison-modal-close', 'comparison-modal-frames', 'comparison-modal-legend']
   .map((id) => [id, byId(id)]));
 const archive = JSON.parse(archiveText);
 const parcels = JSON.parse(parcelsText);
@@ -16,7 +20,7 @@ const HOME = [4.300, 51.514, 4.320, 51.526];
 const regions = {
   halsteren: HOME,
   rijsbergen: [4.679, 51.532, 4.697, 51.543],
-  baarle: [4.906, 51.428, 4.925, 51.440],
+  baarle: [4.885, 51.412, 4.935, 51.442],
   hamont: [5.512, 51.267, 5.530, 51.279],
 };
 const stations = { 'nl-rijsbergen-2020': 'Рейсберген · MDMA в грунтовой воде',
@@ -25,21 +29,34 @@ const stations = { 'nl-rijsbergen-2020': 'Рейсберген · MDMA в гру
 const sources = {
   halsteren: 'https://www.omwb.nl/nieuws/sanering-grootste-drugslozingsput-van-het-land-van-start',
   browser: 'https://browser.dataspace.copernicus.eu/',
+  detectorReview: 'https://github.com/Ururu1000/casssini-hackathon/blob/127c2e5/docs/detector_review.md',
 };
+const reviewClasses = new Map([
+  ['remediation', { label: 'Санация', color: '#235baf' }],
+  ['construction', { label: 'Стройка / земляные работы', color: '#925700' }],
+  ['yard', { label: 'Двор / хозяйственная площадка', color: '#693aa6' }],
+  ['agriculture', { label: 'Агротехника', color: '#33723b' }],
+  ['unexplained', { label: 'Причина неясна · участок для проверки', color: '#d00c51' }],
+]);
+const unreviewed = { label: 'Оценка по аэрофото не опубликована', color: '#4a616c' };
 const labels = {
   no_catalog: 'За последние 42 дня до выбранной даты каталог не вернул снимков.',
   unmatched: 'Снимки есть в CDSE. Для этой области пока нет совпадающих окон GeoTIFF, покрывающих её целиком.',
   clouds: 'В доступных сценах недостаточно пригодных пикселей. Попробуйте другую дату или область.',
-  short_baseline: 'Пригодные свежие снимки есть. Для сравнения не хватает двух исторических сезонов.',
+  short_baseline: 'Пригодные свежие снимки есть. Для анализа не хватает двух исторических сезонов.',
 };
 
 let area = HOME;
 let running, probe;
 let selecting = false;
 let scannedProduct = null;
+let selectedSignalLayer = null;
+let comparisonData = null;
 
 const leafletBounds = ([west, south, east, north]) => [[south, west], [north, east]];
 const map = L.map(ui.map, { scrollWheelZoom: true });
+map.createPane('detectorCandidates').style.zIndex = '410';
+map.createPane('liveSignals').style.zIndex = '420';
 const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxNativeZoom: 19, maxZoom: 20, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
 }).addTo(map);
@@ -61,11 +78,18 @@ function appendLink(parent, name, href) {
   parent.append(link);
 }
 
-function details(title, rows, text, link) {
+function details(title, rows, text, link, footer) {
   const attributes = document.createElement('dl');
   for (const [label, value] of rows) attributes.append(element('dt', label), element('dd', value));
-  ui.detail.replaceChildren(element('h3', title), attributes, element('p', text));
+  ui.detail.replaceChildren(element('h3', title), attributes);
+  if (text) ui.detail.append(element('p', text));
+  if (footer) {
+    const note = element('p', footer);
+    note.className = 'review-source';
+    ui.detail.append(note);
+  }
   if (link) appendLink(ui.detail, ...link);
+  delete ui.detail.dataset.layer;
   ui.detail.hidden = false;
 }
 
@@ -96,17 +120,84 @@ const archiveLayers = L.layerGroup([historicLayer, parcelLayer]).addTo(map);
 
 const formatNDVI = (value) => new Intl.NumberFormat('ru', { maximumFractionDigits: 3 }).format(value);
 const formatArea = (value) => `${new Intl.NumberFormat('ru').format(value)} м²`;
+const optionalNumber = (value, format) => Number.isFinite(value) ? format(value) : '—';
+
+function candidateStyle({ properties: p }) {
+  const { color } = reviewClasses.get(p.review_class) ?? unreviewed;
+  const unexplained = p.review_class === 'unexplained';
+  const field = p.kind === 'field';
+  return {
+    color, fillColor: color, weight: unexplained ? 4 : 2,
+    dashArray: field ? '7 4' : null,
+    fillOpacity: field ? (unexplained ? 0.14 : 0.04) : (unexplained ? 0.55 : 0.22),
+    className: 'detector-feature',
+  };
+}
+
+function showCandidate(region, p) {
+  if (selecting) return;
+  const review = reviewClasses.get(p.review_class) ?? unreviewed;
+  const recovered = p.recovered_next_year === true ? 'Да' : p.recovered_next_year === false ? 'Нет' : 'Нет данных';
+  const ndvi = `${optionalNumber(p.ndvi_baseline, formatNDVI)} → ${optionalNumber(p.ndvi_now, formatNDVI)}`;
+  details(`${region} · кандидат №${p.rank ?? '—'}`, [
+    ['Оценка детектора', optionalNumber(p.score, formatNDVI)],
+    ['Площадь', optionalNumber(p.area_m2, formatArea)],
+    ['Тип', p.kind === 'field' ? 'Контур поля' : p.kind === 'patch' ? 'Пятно' : '—'],
+    ['Местность', p.land ?? '—'], ['NDVI · база и наблюдение', ndvi],
+    ['Восстановление в следующем году', recovered], ['Оценка по аэрофото', review.label],
+  ], p.review_note, ['Отчёт о проверке по аэрофото', sources.detectorReview],
+  p.review_source ?? (review === unreviewed ? null : 'Визуально по аэрофото, без полевой проверки'));
+  ui.detail.dataset.layer = 'detector';
+  ui.detail.scrollIntoView({ block: 'nearest' });
+}
+
+const detectorLayer = L.featureGroup([
+  ['Халстерен', halsterenCandidates], ['Барле‑Нассау', baarleCandidates],
+].map(([region, raw]) => {
+  const { features } = JSON.parse(raw);
+  features.sort((a, b) => Number(a.properties.review_class === 'unexplained')
+    - Number(b.properties.review_class === 'unexplained'));
+  return L.geoJSON(features, {
+    pane: 'detectorCandidates',
+    style: candidateStyle,
+    onEachFeature({ properties: p }, layer) {
+      const review = reviewClasses.get(p.review_class) ?? unreviewed;
+      const label = `${region} · кандидат №${p.rank ?? '—'} · ${review.label}`;
+      layer.bindTooltip(element('span', label));
+      layer.on('click', () => showCandidate(region, p));
+      layer.on('add', () => {
+        const path = layer.getElement();
+        path.setAttribute('tabindex', '0');
+        path.setAttribute('role', 'button');
+        path.setAttribute('aria-label', label);
+        path.onkeydown = (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            showCandidate(region, p);
+          }
+        };
+      });
+    },
+  });
+})).addTo(map);
+const hasUnexplained = detectorLayer.getLayers().some((group) =>
+  group.getLayers().some((layer) => layer.feature.properties.review_class === 'unexplained'));
+ui['detector-key'].hidden = !hasUnexplained;
+
 const signalStyle = (active, repeated) => ({
   color: active ? '#fff0b4' : '#ffac50', weight: active ? 3 : 2, dashArray: repeated ? null : '5 4',
   fillColor: '#f88432', fillOpacity: active ? 0.48 : 0.28,
 });
 const signalsLayer = L.geoJSON(null, {
+  pane: 'liveSignals',
   style: ({ properties }) => signalStyle(false, properties.previousDate),
   onEachFeature(feature, layer) { layer.on('click', () => selectSignal(feature, layer)); },
 }).addTo(map);
 
 function selectSignal({ properties: p }, layer) {
+  selectedSignalLayer = layer;
   signalsLayer.eachLayer((item) => item.setStyle(signalStyle(item === layer, item.feature.properties.previousDate)));
+  drawComparisonChanges();
   for (const button of ui['result-list'].querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.rank === String(p.rank)));
   }
@@ -115,6 +206,11 @@ function selectSignal({ properties: p }, layer) {
     ['Площадь пикселей', formatArea(p.squareMeters)], ['Снижение с учётом фона', formatNDVI(p.drop)],
     ['NDVI на снимке', formatNDVI(p.current)], ['NDVI в прошлые сезоны', formatNDVI(p.baseline)],
   ], `Контур охватывает группу пикселей. Сцена ${p.sceneId}.`, ['Открыть Copernicus Browser', sources.browser]);
+  if (!ui.comparison.hidden) {
+    const link = element('a', 'Сравнить снимки');
+    link.href = '#comparison';
+    ui.detail.append(link);
+  }
 }
 
 function showStatus(message, error = false) {
@@ -122,14 +218,207 @@ function showStatus(message, error = false) {
   ui.status.dataset.error = String(error);
 }
 
+function closeComparisonModal() {
+  if (ui['comparison-modal'].open) ui['comparison-modal'].close();
+  ui['comparison-modal-frames'].replaceChildren();
+  ui['comparison-modal-legend'].hidden = true;
+}
+
 function clearResults() {
+  selectedSignalLayer = null;
+  comparisonData = null;
+  closeComparisonModal();
   signalsLayer.clearLayers();
   ui['result-list'].replaceChildren();
   ui.detail.hidden = true;
+  ui.comparison.hidden = true;
+  ui['comparison-expand'].hidden = true;
+  ui['comparison-frames'].replaceChildren();
+  ui['comparison-legend'].hidden = true;
   ui.count.textContent = '';
   ui.used.textContent = '—';
   ui.empty.hidden = false;
   ui.empty.textContent = 'Запустите сканирование, чтобы сравнить снимки с тем же периодом прошлых лет.';
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function outlinePath(pixelIndices, width) {
+  const group = new Set(pixelIndices);
+  const edges = [];
+  for (const pixel of group) {
+    const x = pixel % width;
+    const y = Math.floor(pixel / width);
+    if (y === 0 || !group.has(pixel - width)) edges.push(`M${x} ${y}h1`);
+    if (!group.has(pixel + width)) edges.push(`M${x} ${y + 1}h1`);
+    if (x === 0 || !group.has(pixel - 1)) edges.push(`M${x} ${y}v1`);
+    if (x === width - 1 || !group.has(pixel + 1)) edges.push(`M${x + 1} ${y}v1`);
+  }
+  return edges.join('');
+}
+
+function drawComparisonChanges() {
+  const wrappers = document.querySelectorAll('.comparison-image[data-has-changes="true"]');
+  if (!wrappers.length) return;
+  for (const wrapper of wrappers) {
+    const overlay = wrapper.querySelector('.comparison-overlay');
+    const context = overlay?.getContext('2d');
+    if (!context) continue;
+    const width = overlay.width;
+    const mask = context.createImageData(width, overlay.height);
+    const basePaths = [];
+    const selectedPaths = [];
+    signalsLayer.eachLayer((layer) => {
+      const isSelected = layer === selectedSignalLayer;
+      const fill = isSelected ? [255, 224, 130, 68] : [255, 148, 40, 44];
+      const pixels = layer.feature.properties.pixelIndices;
+      for (const pixel of pixels) mask.data.set(fill, pixel * 4);
+      const path = outlinePath(pixels, width);
+      if (path) (isSelected ? selectedPaths : basePaths).push(path);
+    });
+    context.putImageData(mask, 0, 0);
+    wrapper.querySelector('.comparison-outline-base')?.setAttribute('d', basePaths.join(' '));
+    wrapper.querySelector('.comparison-outline-selected')?.setAttribute('d', selectedPaths.join(' '));
+  }
+  ui['comparison-legend'].hidden = false;
+  if (ui['comparison-modal'].open) ui['comparison-modal-legend'].hidden = false;
+}
+
+function comparisonFrame(label, date, pixels, { width, height }, showChanges = false, legendId = 'comparison-legend') {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', `${label} · ${date}`);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Браузер не поддерживает отображение снимка.');
+  const frame = context.createImageData(width, height);
+  for (let i = 0, j = 0; i < pixels.length; i += 3, j += 4) {
+    frame.data[j] = pixels[i];
+    frame.data[j + 1] = pixels[i + 1];
+    frame.data[j + 2] = pixels[i + 2];
+    frame.data[j + 3] = 255;
+  }
+  context.putImageData(frame, 0, 0);
+  const image = document.createElement('div');
+  image.className = 'comparison-image';
+  image.append(canvas);
+  if (showChanges) {
+    image.dataset.hasChanges = 'true';
+    const overlay = document.createElement('canvas');
+    overlay.className = 'comparison-overlay';
+    overlay.width = width;
+    overlay.height = height;
+    overlay.setAttribute('aria-hidden', 'true');
+
+    const outlines = document.createElementNS(SVG_NS, 'svg');
+    outlines.setAttribute('class', 'comparison-outlines');
+    outlines.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    outlines.setAttribute('preserveAspectRatio', 'none');
+    outlines.setAttribute('aria-hidden', 'true');
+    const baseOutline = document.createElementNS(SVG_NS, 'path');
+    baseOutline.setAttribute('class', 'comparison-outline-base');
+    const selectedOutline = document.createElementNS(SVG_NS, 'path');
+    selectedOutline.setAttribute('class', 'comparison-outline-selected');
+    outlines.append(baseOutline, selectedOutline);
+
+    canvas.setAttribute('aria-describedby', legendId);
+    image.append(overlay, outlines);
+  }
+  const caption = element('figcaption', label);
+  const time = element('time', date);
+  time.dateTime = date;
+  caption.append(time);
+  const figure = document.createElement('figure');
+  figure.append(image, caption);
+  return figure;
+}
+
+function openComparisonModal() {
+  if (!comparisonData) return;
+  const { beforeDate, before, currentDate, current, grid, hasChanges } = comparisonData;
+  ui['comparison-modal'].style.setProperty('--comparison-aspect', String(grid.width / grid.height));
+  ui['comparison-modal-frames'].replaceChildren(
+    comparisonFrame('Сезонный снимок', beforeDate, before, grid),
+    comparisonFrame('Снимок анализа', currentDate, current, grid, hasChanges, 'comparison-modal-legend'),
+  );
+  ui['comparison-modal-legend'].hidden = !hasChanges;
+  if (!ui['comparison-modal'].open) ui['comparison-modal'].showModal();
+  if (hasChanges) drawComparisonChanges();
+}
+
+// Historical frames ordered by how clear they are over the change zones
+// (NaN in scene.values marks cloud, shadow or nodata after the SCL mask).
+// Without zones, the share of usable pixels in the whole window decides.
+function rankReferences(baseline) {
+  const zone = [];
+  signalsLayer.eachLayer((layer) => zone.push(...layer.feature.properties.pixelIndices));
+  const clearShare = (scene) => (zone.length
+    ? zone.reduce((count, i) => count + Number.isFinite(scene.values[i]), 0) / zone.length
+    : scene.fraction);
+  return baseline.flat()
+    .filter(({ visual }) => visual?.href)
+    .map((scene, order) => ({ scene, order, clear: clearShare(scene) }))
+    .sort((a, b) => b.clear - a.clear || b.scene.fraction - a.scene.fraction || a.order - b.order)
+    .map(({ scene }) => scene);
+}
+
+// Try the ranked frames one by one: a 404 or a broken COG must not hide the
+// comparison while another historical frame is readable. Abort stops the loop.
+async function firstReadable(candidates, grid, signal) {
+  let lastError = new Error('Нет доступных исторических кадров.');
+  for (const scene of candidates) {
+    signal.throwIfAborted();
+    try {
+      return { scene, pixels: await readTrueColor(scene.visual, grid, signal) };
+    } catch (error) {
+      if (signal.aborted) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
+async function renderComparison({ recent, baseline, grid }, signal) {
+  // The analysis frame stays the scene the change mask was built on.
+  const latest = recent?.[0];
+  if (!latest || !baseline?.length) return;
+  const candidates = rankReferences(baseline);
+  const status = ui['comparison-status'];
+  ui.comparison.hidden = false;
+  ui['comparison-expand'].hidden = true;
+  status.hidden = false;
+  if (!candidates.length || !latest.visual?.href) {
+    status.textContent = 'Для сравнения не хватает цветных снимков этой области.';
+    return;
+  }
+  status.textContent = 'Загружаем цветные снимки…';
+  try {
+    const [{ scene: reference, pixels: before }, current] = await Promise.all([
+      firstReadable(candidates, grid, signal),
+      readTrueColor(latest.visual, grid, signal),
+    ]);
+    signal.throwIfAborted();
+    const hasChanges = signalsLayer.getLayers().length > 0;
+    comparisonData = {
+      beforeDate: reference.date,
+      before,
+      currentDate: latest.date,
+      current,
+      grid,
+      hasChanges,
+    };
+    ui['comparison-frames'].replaceChildren(
+      comparisonFrame('Сезонный снимок', reference.date, before, grid),
+      comparisonFrame('Снимок анализа', latest.date, current, grid, hasChanges),
+    );
+    ui['comparison-expand'].hidden = false;
+    drawComparisonChanges();
+    status.hidden = true;
+  } catch (error) {
+    status.textContent = signal.aborted ? 'Загрузка снимков остановлена.'
+      : `Не удалось загрузить цветные снимки. ${error.message}`;
+  }
 }
 
 function renderResults(result) {
@@ -199,6 +488,7 @@ async function runScan(catalog) {
     const product = displayCatalog(result.catalog);
     scannedProduct = result.latestPixelsAvailable ? product?.id ?? null : null;
     renderResults(result);
+    await renderComparison(result, signal);
   } catch (error) {
     if (controller.signal.aborted) showStatus('Сканирование остановлено.');
     else if (signal.aborted) showStatus('Истекло время ожидания снимков. Повторите проверку.', true);
@@ -243,8 +533,25 @@ ui.end.value = today();
 fit();
 ui.fit.addEventListener('click', fit);
 ui.context.addEventListener('change', () => ui.context.checked ? archiveLayers.addTo(map) : archiveLayers.remove());
+ui.detector.addEventListener('change', () => {
+  ui['detector-key'].hidden = !ui.detector.checked || !hasUnexplained;
+  if (ui.detector.checked) detectorLayer.addTo(map);
+  else {
+    detectorLayer.remove();
+    if (ui.detail.dataset.layer === 'detector') ui.detail.hidden = true;
+  }
+});
 ui.run.addEventListener('click', () => runScan());
 ui.stop.addEventListener('click', () => running?.abort());
+ui['comparison-expand'].addEventListener('click', openComparisonModal);
+ui['comparison-modal-close'].addEventListener('click', () => ui['comparison-modal'].close());
+ui['comparison-modal'].addEventListener('click', (event) => {
+  if (event.target === ui['comparison-modal']) ui['comparison-modal'].close();
+});
+ui['comparison-modal'].addEventListener('close', () => {
+  ui['comparison-modal-frames'].replaceChildren();
+  ui['comparison-modal-legend'].hidden = true;
+});
 ui.region.addEventListener('change', () => {
   if (!regions[ui.region.value]) return;
   changeArea(regions[ui.region.value]);
