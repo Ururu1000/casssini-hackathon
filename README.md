@@ -38,7 +38,6 @@ Supporting open data: BRP crop parcels (RVO via PDOK), PDOK aerial photos (Beeld
 - Spills of a few to a few tens of m² are smaller than a 10 m pixel and are not visible; Spilltrace sees changes of hundreds to thousands of m².
 - At the documented dump sites, no signal was visible at the time of the event; what became visible was the later clean-up. There is no confirmed case yet of a dump being found from space before it was found on the ground.
 - Clouds limit the number of usable scenes; Sentinel-1 radar is a planned complement.
-- Direct detection of drug labs from gas emissions is not possible with Sentinel-5P (pixel ~5.5×3.5 km, wrong species) and is not part of the project.
 
 ## Repository layout
 
