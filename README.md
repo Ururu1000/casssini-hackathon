@@ -1,70 +1,76 @@
-# CASSINI Hackathon — satellite detector for drug-lab waste dumping
+# Spilltrace
 
-> This file is the context for people and AI agents joining the project.
-> Read it in full before you start.
+**Satellite screening of unexplained vegetation loss — find the sites that need a closer look.**
 
-## Project goal
+CASSINI Hackathon · EU Space for Peace and Resilience · Challenge #3 — Countering transnational crime and terrorism with space data.
 
-Use Copernicus satellite data to find **indirect signs of synthetic drug production**
-(amphetamine, MDMA) in Europe, first of all **illegal dumping of chemical waste** in the countryside.
+## Idea
 
-- Production leaves many litres of toxic waste per kg of product. It is poured out in forests, fields
-  and ditches or abandoned in drums and vans. A dump burns off the vegetation.
-- Prototype region: **the Netherlands and Belgium** — the main hub of synthetic drug production in the EU
-  (EUDA/EMCDDA and Europol reports), with many publicly documented dumps (police, municipalities,
-  local media). These cases serve as ground truth for testing the detector.
-- Customers: environmental inspectorates, police, municipalities, landowners (who pay for the clean-up).
+When vegetation changes across a large area, it can be hard to tell which sites need attention. A drop in vegetation cover can follow routine harvesting, forest clearing, construction or chemical contamination.
 
-### Key decisions (already made, do not revisit without a reason)
+Spilltrace detects unusual changes in satellite imagery and checks whether seasonal patterns, land-use data or available aerial photos can explain them. When the evidence points to a likely cause, the map shows it. If the change remains unexplained, the system flags it for an operator and provides the location, observation date, affected area and before-and-after imagery. The operator reviews the evidence and decides whether a field visit or sampling is needed.
 
-1. **Direct detection of lab gas or vapour emissions does NOT work.** A Sentinel-5P pixel is
-   ~5.5×3.5 km and measures only NO₂/SO₂/CO/CH₄/HCHO/aerosols (not solvents or reagents),
-   and the emission of one lab is orders of magnitude smaller than a factory stack. Thermal bands (S3 1 km,
-   Landsat 100 m) cannot tell a lab from an ordinary building. Do not promise this in the pitch.
-2. **We work with indirect signs:** sudden local vegetation die-off
-   (a drop in NDVI and other indices) in a natural area that the season, a fire, logging
-   or ploughing do not explain. Sentinel-2 (10 m, ~5 days) is the main source; Sentinel-1 (radar) helps under clouds.
-3. **Ethics/pitch:** the system outputs "plots to check", not accusations. False positives
-   are expected (drought, logging, fertiliser, construction); a person makes the decision.
+The same workflow can support forest monitoring, investigation of unexplained vegetation loss and screening for suspected illegal dumping, including waste from illicit drug production.
 
-Fallback alternatives that were discussed: coca/poppy cultivation (as UNODC does), new clearings
-in the jungle near rivers (cocaine labs in Latin America).
+## How it works
 
-## Data and APIs (Copernicus Data Space Ecosystem, CDSE)
+1. **Detect.** Sentinel-2 L2A scenes for the season are compared with the same season in previous years. Each pixel is compared with its own field on the same date (inside agricultural parcels) or with its surroundings (forest, verges, nature), so that harvest, mowing and ploughing, which affect a whole field at once, do not trigger. Whole fields are also compared with fields growing the same crop.
+2. **Explain.** Candidates are checked against what is expected on the plot: declared crops and field boundaries (BRP), forest and cropland (CLMS), roads and buildings (OSM), and recovery one year later. Aerial photos (PDOK, 25 cm) show the most common causes in seconds: construction, earthworks, yards, farming practice.
+3. **Flag.** Changes that remain unexplained are passed to an operator with location, observation date, affected area, score and before-and-after imagery.
+4. **Decide.** The operator decides on a field visit or sampling. Spilltrace produces plots to check, not accusations.
 
-| API | Used for | Login |
-|---|---|---|
-| **STAC** `https://stac.dataspace.copernicus.eu/v1` | scene search (428 collections: S1, S2, S3, S5P, DEM, Landsat, MODIS, 221 CLMS layers) | not needed for search and previews |
-| **OData** `https://catalogue.dataspace.copernicus.eu/odata/v1` | search and download of whole products (.SAFE) | needed for download |
-| **openEO** `openeo.dataspace.copernicus.eu` | server-side processing, download of 10 m chips | needed (OIDC) |
-| **Sentinel Hub** | Process/Statistical API, JS evalscripts | needed |
-| **S3** `s3://eodata/...` | direct access to raw files | keys `CDSE_S3_ACCESS_KEY`/`CDSE_S3_SECRET_KEY` |
+## EU space technologies
 
-Useful notebook examples:
-- https://github.com/Open-EO/openeo-community-examples/tree/main/python (folders `10_getting-started`, `50_thematic-notebooks`)
-- https://github.com/eu-cdse/notebook-samples (`openeo/`, `sentinelhub/`, `geo/`)
+- **Copernicus Sentinel-2 Level-2A.** NDVI from the 10 m red (B04) and near-infrared (B08) bands; clouds and shadows masked with the scene classification layer (SCL); recent observations compared with the same season in previous years.
+- **Copernicus Land Monitoring Service** (CLMS LC100) for forest and cropland context.
+- **Copernicus Data Space Ecosystem** (STAC, openEO) for search and processing; open Sentinel-2 COGs on Earth Search for windowed reads without login.
+
+Supporting open data: BRP crop parcels (RVO via PDOK), PDOK aerial photos (Beeldmateriaal Nederland), OpenStreetMap, PDOK cadastre.
+
+## Results so far
+
+- **Baarle-Nassau, 2024 (historical test).** In a window of about 11.6 km² of farmland, the prototype flagged 18 candidate sites. Aerial-photo review found plausible explanations for 15 (construction and earthworks, yards, farming practice) and left three for follow-up. [Method](docs/detector.md) · [Review](docs/detector_review.md)
+- **Halsteren.** At a documented drug-waste pit, the area scan found the remediation (forest clearing and soil excavation, about 2,000 m²).
+- **Ground truth.** A catalogue of 22 documented drug-waste dumps in the Netherlands, Belgium and Germany with sources and georeferencing. [Catalogue](docs/dumping_cases.md)
+
+## Limitations
+
+- Spills of a few to a few tens of m² are smaller than a 10 m pixel and are not visible; Spilltrace sees changes of hundreds to thousands of m².
+- At the documented dump sites, no signal was visible at the time of the event; what became visible was the later clean-up. There is no confirmed case yet of a dump being found from space before it was found on the ground.
+- Clouds limit the number of usable scenes; Sentinel-1 radar is a planned complement.
+- Direct detection of drug labs from gas emissions is not possible with Sentinel-5P (pixel ~5.5×3.5 km, wrong species) and is not part of the project.
 
 ## Repository layout
 
 ```
-explore_cdse.py    # STAC + OData search without login: S2, S5P NO2, S1 for a point
-                   #   python3 explore_cdse.py [lon] [lat] [days]
-login.py           # openEO login in the browser (device flow), stores the refresh token
-fetch_s2_chip.py   # openEO: Sentinel-2 L2A 10 m chip (B02,B03,B04,B08) -> GeoTIFF + PNG
-                   #   .venv/bin/python fetch_s2_chip.py 2026-10-05
-docs/session-context.md  # summary of the first session: how we reached the decisions, open questions
+detector/          # area scan: candidates, BRP context, masks, aerial-photo panels (docs/detector.md)
+live_map/          # in-browser map: live scan, detector candidates, before/after comparison (live_map/README.md)
 ndvi_*.py          # NDVI series and detector for known sites, CLMS/OSM masks (docs/ndvi.md)
-detector/          # area search for "plots to check" with BRP field parcels (docs/detector.md)
-                   #   .venv/bin/python -m detector.scan --bbox W,S,E,N --year 2024 --name <name>
-                   #   .venv/bin/python -m detector.ortho <alerts.geojson> <out_dir>  # PDOK aerial photos
-live_map/          # in-browser alert map (live_map/README.md)
-data/              # output files (in .gitignore)
+halsteren_ndvi.py  # Halsteren pilot (docs/halsteren.md)
+docs/              # method, results, ground-truth catalogue, review
+tests/             # unit tests
+explore_cdse.py, login.py, fetch_s2_chip.py   # CDSE exploration and openEO login
+data/              # output and caches (in .gitignore)
 ```
 
-### Environment
+## Quick start
 
 ```bash
-uv venv .venv && uv pip install --python .venv/bin/python openeo pillow rasterio
-.venv/bin/python login.py          # once; opens a link to log in to CDSE
+python3 -m venv .venv
+.venv/bin/pip install numpy rasterio requests shapely pyproj scipy matplotlib pyogrio osmium pillow openeo
+
+# area scan: ranked GeoJSON of plots to check + preview
+.venv/bin/python -m detector.scan --bbox 4.885,51.412,4.935,51.442 --year 2024 --name baarle-2024
+# aerial-photo panels (2023/2024/2025) for each candidate
+.venv/bin/python -m detector.ortho data/scan/baarle-2024/alerts.geojson data/ortho/baarle-2024
+
+# map
+cd live_map && npm ci && npm run dev
+
+# tests
+.venv/bin/python -m unittest discover -s tests -p "test_*.py"
 ```
-A CDSE account is free: https://dataspace.copernicus.eu
+
+openEO on CDSE needs a free account (https://dataspace.copernicus.eu); run `.venv/bin/python login.py` once.
+
+Imagery: contains modified Copernicus Sentinel data. Aerial photos © Beeldmateriaal Nederland via PDOK, CC BY 4.0. © OpenStreetMap contributors, ODbL.
