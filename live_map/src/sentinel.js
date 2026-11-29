@@ -30,7 +30,7 @@ async function search(endpoint, area, from, to, signal) {
   const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(25000)]) });
   if (!response.ok) throw new Error(`${url.hostname} · HTTP ${response.status}`);
   const result = await response.json();
-  if (!Array.isArray(result.features)) throw new Error(`${url.hostname} вернул неожиданный ответ.`);
+  if (!Array.isArray(result.features)) throw new Error(`${url.hostname} returned an unexpected response.`);
   return result.features;
 }
 
@@ -84,7 +84,7 @@ function safeCog(href) {
   const url = new URL(href);
   if (url.protocol !== 'https:' || !['sentinel-cogs.s3.us-west-2.amazonaws.com',
     'e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com'].includes(url.hostname)) {
-    throw new Error('Неожиданный адрес спутникового GeoTIFF.');
+    throw new Error('Unexpected satellite GeoTIFF address.');
   }
   return url;
 }
@@ -102,11 +102,11 @@ async function openCog(asset, signal) {
         const response = await fetch(url, { headers, signal: AbortSignal.any(signals) });
         if (response.status !== 206) {
           response.body?.cancel().catch(() => {});
-          throw new Error(`Хранилище не вернуло окно GeoTIFF (HTTP ${response.status}).`);
+          throw new Error(`The storage did not return the GeoTIFF window (HTTP ${response.status}).`);
         }
         const data = await response.arrayBuffer();
         if (!data.byteLength || data.byteLength > length) {
-          throw new Error('Получен неверный диапазон GeoTIFF.');
+          throw new Error('Received a wrong GeoTIFF range.');
         }
         return data;
       }));
@@ -127,12 +127,12 @@ export async function readTrueColor(asset, grid, signal) {
   const image = await openCog(asset, signal);
   const [, , right, bottom] = grid.window;
   if (!imageOnGrid(image, grid) || right > image.getWidth() || bottom > image.getHeight()) {
-    throw new Error('Цветной снимок не совпадает с окном анализа.');
+    throw new Error('The colour image does not match the analysis window.');
   }
   const pixels = await image.readRGB({ window: grid.window, signal });
   if (!(pixels instanceof Uint8Array || pixels instanceof Uint8ClampedArray)
     || pixels.length !== grid.width * grid.height * 3) {
-    throw new Error('Неизвестный формат цветного снимка.');
+    throw new Error('Unknown colour image format.');
   }
   return pixels;
 }
@@ -143,7 +143,7 @@ export async function ndviWindow(scene, grid, signal) {
   const classification = await openCog(scl, signal);
   const [sx, sy] = classification.getOrigin();
   const [dx, dy] = classification.getResolution();
-  if (!(dx > 0 && dy < 0)) throw new Error('Неизвестная ориентация маски Sentinel‑2.');
+  if (!(dx > 0 && dy < 0)) throw new Error('Unknown Sentinel‑2 mask orientation.');
   const col = (x) => Math.floor((grid.west + (x + 0.5) * grid.step - sx) / dx);
   const row = (y) => Math.floor((grid.north - (y + 0.5) * grid.step - sy) / dy);
   const left = col(0), top = row(0), right = col(grid.width - 1) + 1, bottom = row(grid.height - 1) + 1;
@@ -160,14 +160,14 @@ export async function ndviWindow(scene, grid, signal) {
 
   const [redImage, nirImage] = await Promise.all([openCog(red, signal), openCog(nir, signal)]);
   if (![redImage, nirImage].every((image) => imageOnGrid(image, grid))) {
-    throw new Error('Сетки B04 и B08 не совпадают с окном анализа.');
+    throw new Error('The B04 and B08 grids do not match the analysis window.');
   }
   const options = { window: grid.window, samples: [0], interleave: true, signal };
   const [redValues, nirValues] = await Promise.all([redImage.readRasters(options), nirImage.readRasters(options)]);
   const offsetApplied = scene.properties['earthsearch:boa_offset_applied'] === true;
   const calibration = (band) => {
     const [{ scale, offset, nodata }] = band['raster:bands'] ?? [{}];
-    if (!Number.isFinite(scale) || !Number.isFinite(offset)) throw new Error('В сцене отсутствует калибровка NDVI.');
+    if (!Number.isFinite(scale) || !Number.isFinite(offset)) throw new Error('The scene has no NDVI calibration.');
     return { scale, offset: offsetApplied ? 0 : offset, nodata };
   };
   const r = calibration(red), n = calibration(nir);
@@ -216,7 +216,7 @@ export async function scanSentinel(area, end, signal, report, useCatalog) {
   if (!template) return { catalog, state: catalog.length ? 'unmatched' : 'no_catalog' };
   const grid = gridFor(template.scene, area);
   const recent = await usableScenes(candidates.filter(({ tile }) => tile === template.tile).slice(0, 16),
-    grid, 2, signal, (day) => report(`Сцена ${day} · проверяем облака и пиксели`));
+    grid, 2, signal, (day) => report(`Scene ${day} · checking clouds and pixels`));
   if (!recent.rows.length) return { catalog, latestPixelsAvailable, state: 'clouds', failures: recent.failed };
   const reference = await Promise.all([1, 2, 3].map(async (yearsBack) => {
     const anchor = sameSeason(recent.rows[0].date, yearsBack);
@@ -226,7 +226,7 @@ export async function scanSentinel(area, end, signal, report, useCatalog) {
       .sort((a, b) => daysBetween(a.date, anchor) - daysBetween(b.date, anchor)
         || b.scene.id.localeCompare(a.scene.id)).slice(0, 10);
     return usableScenes(possible, grid, 2, signal,
-      (day) => report(`Строим сезонную базу · проверяем ${day}`));
+      (day) => report(`Building the seasonal baseline · checking ${day}`));
   }));
   const baseline = reference.filter(({ rows }) => rows.length).map(({ rows }) => rows);
   return { catalog, latestPixelsAvailable, grid, recent: recent.rows, baseline,

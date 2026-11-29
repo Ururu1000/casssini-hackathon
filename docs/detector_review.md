@@ -1,68 +1,68 @@
-# Ручная проверка кандидатов по аэрофото
+# Manual check of candidates against aerial photos
 
-Каждый кандидат `detector.scan` сверен с аэрофото [PDOK Luchtfoto RGB](https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?SERVICE=WMS&REQUEST=GetCapabilities) (слои `2023_ortho25`, `2024_ortho25`, `2025_ortho25`, 25 см). Так выглядит работа инспектора с выдачей детектора: на одного кандидата уходят секунды, и большинство отсеивается по очевидной причине. Панели строит `detector/ortho.py`, красным обведён контур кандидата.
+Every `detector.scan` candidate was checked against [PDOK Luchtfoto RGB](https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?SERVICE=WMS&REQUEST=GetCapabilities) aerial photos (layers `2023_ortho25`, `2024_ortho25`, `2025_ortho25`, 25 cm). This is what an inspector's work with the detector output looks like: each candidate takes seconds, and most are dismissed for an obvious reason. The panels are built by `detector/ortho.py`; the candidate outline is drawn in red.
 
-Аэрофото на панелях: © Samenwerkingsverband Beeldmateriaal Nederland, распространяется через [PDOK](https://www.pdok.nl/introductie/-/article/luchtfoto-pdok) по лицензии [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Контуры кандидатов нанесены поверх снимков. Красные линии внутри контура — это границы исключённых участков (дыр в полигоне).
+Aerial photos on the panels: © Samenwerkingsverband Beeldmateriaal Nederland, distributed through [PDOK](https://www.pdok.nl/introductie/-/article/luchtfoto-pdok) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Candidate outlines are drawn on top of the images. Red lines inside an outline are the boundaries of excluded areas (holes in the polygon).
 
-Классы ниже — визуальная интерпретация снимков, полевой проверки не было. Аэрофото снимают один раз в год, обычно весной или летом. Кратковременное событие между съёмками на них может не попасть.
+The classes below are a visual interpretation of the images; there was no field check. Aerial photos are taken once a year, usually in spring or summer. A short-lived event between flights may not show on them.
 
-Классы записаны и в GeoJSON (`docs/detector_halsteren_2024.geojson`, `docs/detector_baarle_2024.geojson`), в свойствах `review_class` и `review_note`. Значения `review_class`: `remediation` (санация), `construction` (стройка, земляные работы, расчистка), `yard` (двор, сад, хозяйственная площадка), `agriculture` (агротехника), `unexplained` (причина не видна, передать на проверку).
+The classes are also stored in the GeoJSON (`docs/detector_halsteren_2024.geojson`, `docs/detector_baarle_2024.geojson`) in the `review_class` and `review_note` properties. `review_class` values: `remediation`, `construction` (construction, earthworks, clearing), `yard` (yard, garden, working area), `agriculture` (farming practice), `unexplained` (no visible cause, pass on for checking).
 
-## Итог
+## Summary
 
-| Территория | Кандидатов | Стройка, земляные работы, расчистка | Двор, сад, хозяйственная площадка | Агротехника и культура | Причина не видна |
+| Area | Candidates | Construction, earthworks, clearing | Yard, garden, working area | Farming practice and crop | No visible cause |
 |---|---:|---:|---:|---:|---:|
-| Халстерен 2024 | 2 | 1 (выемка грунта при санации) | 1 (выгул лошадей) | 0 | 0 |
-| Барле-Нассау 2024 | 18 | 5 | 4 | 6 | 3 |
+| Halsteren 2024 | 2 | 1 (soil excavation during remediation) | 1 (horse paddock) | 0 | 0 |
+| Baarle-Nassau 2024 | 18 | 5 | 4 | 6 | 3 |
 
-Подтверждённых сбросов среди кандидатов нет. На Халстерене детектор нашёл санацию места сброса. Три кандидата в Барле-Нассау остались без очевидного объяснения. Их стоит проверить на месте.
+There are no confirmed dumps among the candidates. At Halsteren the detector found the remediation of the dump site. Three Baarle-Nassau candidates have no obvious explanation. They are worth checking on site.
 
-## Халстерен
+## Halsteren
 
-| № | Площадь | Что видно |
+| No. | Area | What is visible |
 |---|---:|---|
-| 1 | 600 м² | Луг у манежа. В 2024–2025 трава выбита до грунта, похоже на выгул или площадку для лошадей. |
-| 2 | 2100 м² | Вырубка и выемка грунта в лесу на месте ямы с отходами (санация ноябрь–декабрь 2023). На 2024 западнее видна площадка с вынутым песком, в 2025 там стоит техника. |
+| 1 | 600 m² | Grassland by a riding arena. In 2024–2025 the grass is trampled down to bare ground, looks like a paddock or a horse area. |
+| 2 | 2100 m² | Felling and soil excavation in the forest at the waste pit (remediation November–December 2023). In 2024 a stockpile of excavated sand is visible to the west; in 2025 machinery stands there. |
 
-![Халстерен №2: санация места сброса](detector_ortho/halsteren_02.jpg)
+![Halsteren No. 2: remediation of the dump site](detector_ortho/halsteren_02.jpg)
 
-![Халстерен №1: выгул у манежа](detector_ortho/halsteren_01.jpg)
+![Halsteren No. 1: paddock by a riding arena](detector_ortho/halsteren_01.jpg)
 
-## Барле-Нассау
+## Baarle-Nassau
 
-| № | Тип | Площадь | Что видно | Класс |
+| No. | Type | Area | What is visible | Class |
 |---|---|---:|---|---|
-| 1 | пятно | 600 м² | Двор предприятия, на 2024–2025 площадка заставлена | двор |
-| 2 | пятно | 1100 м² | Сад у дома, в 2024 расчищен до грунта; рядом земляные работы на поле | двор |
-| 3 | пятно | 500 м² | Полоса у конюшни и манежа | двор |
-| 4 | пятно | 800 м² | Двор за домами, в 2025 там новая постройка | стройка |
-| 5 | пятно | 12 400 м² | Квартал новых домов, строительство 2024–2025 | стройка |
-| 6 | поле | 4,6 га | Временный луг: в 2023 голая пашня, в 2024 молодой посев | агротехника |
-| 7 | пятно | 2000 м² | Полоса в поле у фермы, причина не видна | неясно |
-| 8 | пятно | 400 м² | Квадратное нарушенное пятно в поле кукурузы на снимке 2024, в 2025 его нет | неясно |
-| 9 | пятно | 800 м² | Тёмное пятно у края поля рядом с домами в 2024 | неясно |
-| 10 | поле | 9,0 га | Временный луг, в 2025 скошен или убран | агротехника |
-| 11 | пятно | 4195 м² | Пустырь за домами: в 2023 зелёный, в 2024–2025 расчищен до песка | расчистка |
-| 12 | пятно | 700 м² | Участок дома в лесу, изменения в саду | двор |
-| 13 | пятно | 600 м² | Край стройплощадки нового квартала | стройка |
-| 14 | пятно | 600 м² | Колея или канава поперёк поля кукурузы в 2024 | агротехника |
-| 15 | пятно | 400 м² | Полоса луга с другим режимом использования в 2024 | агротехника |
-| 16 | пятно | 400 м² | Опушка у земляных работ на соседнем поле в 2024 | земляные работы |
-| 17 | поле | 4,3 га | Картофель, неоднородное поле | агротехника |
-| 18 | поле | 3,0 га | Картофель, в 2024 зелёное пятно посреди поля | агротехника |
+| 1 | patch | 600 m² | Business yard; in 2024–2025 the area is filled with stored items | yard |
+| 2 | patch | 1100 m² | Garden by a house, cleared to bare ground in 2024; earthworks in the field next to it | yard |
+| 3 | patch | 500 m² | Strip by a stable and riding arena | yard |
+| 4 | patch | 800 m² | Yard behind houses; a new building there in 2025 | construction |
+| 5 | patch | 12,400 m² | New housing block, construction 2024–2025 | construction |
+| 6 | field | 4.6 ha | Temporary grassland: bare arable land in 2023, young sowing in 2024 | agriculture |
+| 7 | patch | 2000 m² | Strip in a field near a farm, no visible cause | unexplained |
+| 8 | patch | 400 m² | Square disturbed patch in a maize field on the 2024 image, gone in 2025 | unexplained |
+| 9 | patch | 800 m² | Dark patch at a field edge next to houses in 2024 | unexplained |
+| 10 | field | 9.0 ha | Temporary grassland, mown or harvested in 2025 | agriculture |
+| 11 | patch | 4195 m² | Vacant lot behind houses: green in 2023, cleared to sand in 2024–2025 | clearing |
+| 12 | patch | 700 m² | House plot in the forest, changes in the garden | yard |
+| 13 | patch | 600 m² | Edge of the building site of a new housing block | construction |
+| 14 | patch | 600 m² | Track or ditch across a maize field in 2024 | agriculture |
+| 15 | patch | 400 m² | Grassland strip under a different use in 2024 | agriculture |
+| 16 | patch | 400 m² | Forest edge by earthworks in the neighbouring field in 2024 | earthworks |
+| 17 | field | 4.3 ha | Potatoes, uneven field | agriculture |
+| 18 | field | 3.0 ha | Potatoes, green patch in the middle of the field in 2024 | agriculture |
 
-![Барле-Нассау №8: пятно в поле кукурузы 2024, без видимой причины](detector_ortho/baarle_08.jpg)
+![Baarle-Nassau No. 8: patch in a maize field in 2024, no visible cause](detector_ortho/baarle_08.jpg)
 
-![Барле-Нассау №5: строительство квартала](detector_ortho/baarle_05.jpg)
+![Baarle-Nassau No. 5: construction of a housing block](detector_ortho/baarle_05.jpg)
 
-![Барле-Нассау №11: расчистка пустыря](detector_ortho/baarle_11.jpg)
+![Baarle-Nassau No. 11: clearing of a vacant lot](detector_ortho/baarle_11.jpg)
 
-![Барле-Нассау №16: земляные работы рядом с опушкой](detector_ortho/baarle_16.jpg)
+![Baarle-Nassau No. 16: earthworks next to a forest edge](detector_ortho/baarle_16.jpg)
 
-![Барле-Нассау №6: временный луг, новый посев](detector_ortho/baarle_06.jpg)
+![Baarle-Nassau No. 6: temporary grassland, new sowing](detector_ortho/baarle_06.jpg)
 
-## Что из этого следует
+## What follows
 
-- **Выдача детектора проверяется быстро.** В окне около 11,6 км² сельской местности (около 7,6 км² полей BRP) получилось 18 кандидатов, их можно разобрать примерно за 10 минут по общедоступным аэрофото.
-- **Ложные срабатывания бывают трёх типов:** стройка и земляные работы, дворы и хозяйственные площадки, агротехника. Первые два можно отсеивать автоматически по свежим данным о застройке (BAG, Top10NL) и по разрешениям на строительство. Маски OSM у нас из архива 2019 года, поэтому новые кварталы в них не попали.
-- **Три кандидата без объяснения**, в первую очередь №8, — это и есть «участки для проверки», которые система должна передавать человеку. Делать вывод о сбросе по ним нельзя.
+- **The detector output is quick to check.** A window of about 11.6 km² of countryside (about 7.6 km² of BRP fields) produced 18 candidates; they can be reviewed in about 10 minutes using public aerial photos.
+- **False positives come in three types:** construction and earthworks, yards and working areas, farming practice. The first two can be filtered out automatically with up-to-date building data (BAG, Top10NL) and building permits. Our OSM masks come from a 2019 archive, so new housing blocks are not in them.
+- **The three unexplained candidates**, No. 8 first of all, are exactly the "plots to check" the system should pass on to a person. No conclusion about a dump can be drawn from them.

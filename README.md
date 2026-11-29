@@ -1,107 +1,107 @@
-# CASSINI Hackathon — спутниковый детектор сбросов отходов нарколабораторий
+# CASSINI Hackathon — satellite detector for drug-lab waste dumping
 
-> Этот файл — контекст для людей и AI-агентов, которые подключаются к проекту.
-> Прочитайте целиком перед началом работы. Обновляйте раздел «Статус», когда что-то меняется.
+> This file is the context for people and AI agents joining the project.
+> Read it in full before you start. Update the "Status" section when something changes.
 
-## Цель проекта
+## Project goal
 
-Найти по спутниковым данным Copernicus **косвенные признаки производства синтетических наркотиков**
-(амфетамин, MDMA) в Европе, в первую очередь — **незаконные сбросы химических отходов** в природе.
+Use Copernicus satellite data to find **indirect signs of synthetic drug production**
+(amphetamine, MDMA) in Europe, first of all **illegal dumping of chemical waste** in the countryside.
 
-- Производство даёт много литров токсичных отходов на 1 кг продукта. Их сливают в лесах, полях
-  и канавах или бросают в бочках/фургонах. Сброс выжигает растительность.
-- Регион для прототипа: **Нидерланды и Бельгия** — главный центр производства синтетики в ЕС
-  (отчёты EUDA/EMCDDA и Европола), много публично задокументированных сбросов (полиция, муниципалитеты,
-  местные СМИ). Эти случаи нужны как ground truth для проверки детектора.
-- Заказчики: экологические инспекции, полиция, муниципалитеты, землевладельцы (платят за очистку).
+- Production leaves many litres of toxic waste per kg of product. It is poured out in forests, fields
+  and ditches or abandoned in drums and vans. A dump burns off the vegetation.
+- Prototype region: **the Netherlands and Belgium** — the main hub of synthetic drug production in the EU
+  (EUDA/EMCDDA and Europol reports), with many publicly documented dumps (police, municipalities,
+  local media). These cases serve as ground truth for testing the detector.
+- Customers: environmental inspectorates, police, municipalities, landowners (who pay for the clean-up).
 
-### Важные решения (уже приняты, не пересматривать без причины)
+### Key decisions (already made, do not revisit without a reason)
 
-1. **Прямое обнаружение выбросов газов/паров лабораторий — НЕ работает.** Sentinel-5P имеет пиксель
-   ~5.5×3.5 км, измеряет только NO₂/SO₂/CO/CH₄/HCHO/аэрозоли (не растворители и не реагенты),
-   а выброс одной лаборатории на порядки меньше заводской трубы. Тепловые каналы (S3 1 км,
-   Landsat 100 м) не отличают лабораторию от обычного здания. Не обещать это на питче.
-2. **Работаем через косвенные признаки:** внезапная локальная гибель растительности
-   (падение NDVI и других индексов) в природной зоне, не объясняемая сезоном, пожаром, вырубкой
-   или распашкой. Sentinel-2 (10 м, ~5 дней) — основной источник; Sentinel-1 (радар) — при облачности.
-3. **Этика/питч:** система выдаёт «участки для проверки», а не обвинения. Ложные срабатывания
-   ожидаемы (засуха, вырубка, удобрения, стройка), решение принимает человек.
+1. **Direct detection of lab gas or vapour emissions does NOT work.** A Sentinel-5P pixel is
+   ~5.5×3.5 km and measures only NO₂/SO₂/CO/CH₄/HCHO/aerosols (not solvents or reagents),
+   and the emission of one lab is orders of magnitude smaller than a factory stack. Thermal bands (S3 1 km,
+   Landsat 100 m) cannot tell a lab from an ordinary building. Do not promise this in the pitch.
+2. **We work with indirect signs:** sudden local vegetation die-off
+   (a drop in NDVI and other indices) in a natural area that the season, a fire, logging
+   or ploughing do not explain. Sentinel-2 (10 m, ~5 days) is the main source; Sentinel-1 (radar) helps under clouds.
+3. **Ethics/pitch:** the system outputs "plots to check", not accusations. False positives
+   are expected (drought, logging, fertiliser, construction); a person makes the decision.
 
-Альтернативы, обсуждавшиеся как запасные: посевы коки/мака (как делает UNODC), новые вырубки
-в джунглях у рек (кокаиновые лаборатории в Латинской Америке).
+Fallback alternatives that were discussed: coca/poppy cultivation (as UNODC does), new clearings
+in the jungle near rivers (cocaine labs in Latin America).
 
-## Данные и API (Copernicus Data Space Ecosystem, CDSE)
+## Data and APIs (Copernicus Data Space Ecosystem, CDSE)
 
-| API | Для чего | Логин |
+| API | Used for | Login |
 |---|---|---|
-| **STAC** `https://stac.dataspace.copernicus.eu/v1` | поиск снимков (428 коллекций: S1, S2, S3, S5P, DEM, Landsat, MODIS, 221 слой CLMS) | не нужен для поиска и превью |
-| **OData** `https://catalogue.dataspace.copernicus.eu/odata/v1` | поиск и скачивание целых продуктов (.SAFE) | нужен для скачивания |
-| **openEO** `openeo.dataspace.copernicus.eu` | обработка на сервере, скачивание фрагментов в 10 м | нужен (OIDC) |
-| **Sentinel Hub** | Process/Statistical API, evalscripts на JS | нужен |
-| **S3** `s3://eodata/...` | прямой доступ к сырым файлам | ключи `CDSE_S3_ACCESS_KEY`/`CDSE_S3_SECRET_KEY` |
+| **STAC** `https://stac.dataspace.copernicus.eu/v1` | scene search (428 collections: S1, S2, S3, S5P, DEM, Landsat, MODIS, 221 CLMS layers) | not needed for search and previews |
+| **OData** `https://catalogue.dataspace.copernicus.eu/odata/v1` | search and download of whole products (.SAFE) | needed for download |
+| **openEO** `openeo.dataspace.copernicus.eu` | server-side processing, download of 10 m chips | needed (OIDC) |
+| **Sentinel Hub** | Process/Statistical API, JS evalscripts | needed |
+| **S3** `s3://eodata/...` | direct access to raw files | keys `CDSE_S3_ACCESS_KEY`/`CDSE_S3_SECRET_KEY` |
 
-Полезные примеры ноутбуков:
-- https://github.com/Open-EO/openeo-community-examples/tree/main/python (папки `10_getting-started`, `50_thematic-notebooks`)
+Useful notebook examples:
+- https://github.com/Open-EO/openeo-community-examples/tree/main/python (folders `10_getting-started`, `50_thematic-notebooks`)
 - https://github.com/eu-cdse/notebook-samples (`openeo/`, `sentinelhub/`, `geo/`)
 
-### Подводные камни, на которые уже наступили
+### Pitfalls we already hit
 
-- openEO: `temporal_extent` должен быть парой дат одного формата (`["2026-10-05", "2026-10-06"]`).
-  Смесь даты и datetime даёт `500 TypeError: can't compare datetime.datetime to datetime.date`.
-- openEO-логин: использовать `authenticate_oidc_device(store_refresh_token=True)`, иначе токен
-  не сохраняется и каждый скрипт снова просит браузер. После первого входа хватает `authenticate_oidc()`.
-  Токен лежит в `~/.local/share/openeo-python-client/` (вне репозитория, у каждого свой).
-- STAC: коллекция `sentinel-5p-l2-no2-offl` появляется с задержкой; для свежих данных — `-nrti`.
-- STAC `/collections` пагинируется: используйте `?limit=500`. При частых запросах бывает `429`.
-- Ассеты в STAC — это `s3://` ссылки (нужен логин); публичен только `thumbnail` (343×343).
+- openEO: `temporal_extent` must be a pair of dates in the same format (`["2026-10-05", "2026-10-06"]`).
+  Mixing a date and a datetime gives `500 TypeError: can't compare datetime.datetime to datetime.date`.
+- openEO login: use `authenticate_oidc_device(store_refresh_token=True)`, otherwise the token
+  is not stored and every script asks for the browser again. After the first login `authenticate_oidc()` is enough.
+  The token lives in `~/.local/share/openeo-python-client/` (outside the repository, one per person).
+- STAC: the `sentinel-5p-l2-no2-offl` collection appears with a delay; use `-nrti` for fresh data.
+- STAC `/collections` is paginated: use `?limit=500`. Frequent requests can get `429`.
+- STAC assets are `s3://` links (login needed); only `thumbnail` (343×343) is public.
 
-## Структура репозитория
+## Repository layout
 
 ```
-explore_cdse.py    # поиск по STAC + OData без логина: S2, S5P NO2, S1 для точки
+explore_cdse.py    # STAC + OData search without login: S2, S5P NO2, S1 for a point
                    #   python3 explore_cdse.py [lon] [lat] [days]
-login.py           # openEO вход через браузер (device flow), сохраняет refresh token
-fetch_s2_chip.py   # openEO: фрагмент Sentinel-2 L2A 10 м (B02,B03,B04,B08) -> GeoTIFF + PNG
+login.py           # openEO login in the browser (device flow), stores the refresh token
+fetch_s2_chip.py   # openEO: Sentinel-2 L2A 10 m chip (B02,B03,B04,B08) -> GeoTIFF + PNG
                    #   .venv/bin/python fetch_s2_chip.py 2026-10-05
-docs/session-context.md  # пересказ первой сессии: как пришли к решениям, открытые вопросы
-ndvi_*.py          # ряды NDVI и детектор для известных участков, маски CLMS/OSM (docs/ndvi.md)
-detector/          # поиск «участков для проверки» по территории с полями BRP (docs/detector.md)
+docs/session-context.md  # summary of the first session: how we reached the decisions, open questions
+ndvi_*.py          # NDVI series and detector for known sites, CLMS/OSM masks (docs/ndvi.md)
+detector/          # area search for "plots to check" with BRP field parcels (docs/detector.md)
                    #   .venv/bin/python -m detector.scan --bbox W,S,E,N --year 2024 --name <name>
-                   #   .venv/bin/python -m detector.ortho <alerts.geojson> <out_dir>  # аэрофото PDOK
-live_map/          # браузерная карта алертов (live_map/README.md)
-data/              # выходные файлы (в .gitignore)
+                   #   .venv/bin/python -m detector.ortho <alerts.geojson> <out_dir>  # PDOK aerial photos
+live_map/          # in-browser alert map (live_map/README.md)
+data/              # output files (in .gitignore)
 ```
 
-### Окружение
+### Environment
 
 ```bash
 uv venv .venv && uv pip install --python .venv/bin/python openeo pillow rasterio
-.venv/bin/python login.py          # один раз, откроет ссылку для входа в CDSE
+.venv/bin/python login.py          # once; opens a link to log in to CDSE
 ```
-Аккаунт CDSE бесплатный: https://dataspace.copernicus.eu
+A CDSE account is free: https://dataspace.copernicus.eu
 
-## Статус
+## Status
 
-- [x] Разведка API, доступ к STAC/OData/openEO проверен (ноябрь 2026)
-- [x] Скачан фрагмент S2 10 м через openEO (тестовая точка — Франкфуртский автомобильный узел,
-      осталась от отброшенной идеи подсчёта грузовиков)
-- [x] Собран ground truth по подтверждённым сбросам в NL/BE с датами и геопривязкой.
-      [Каталог и источники](docs/dumping_cases.md) · [CSV](docs/dumping_cases.csv) · [Кадастровые контуры](docs/dumping_parcels.geojson)
-- [x] Получены 289 наблюдений NDVI для пяти площадок. В Halsteren повторный сигнал появился
-      после санации. [Результаты и график](docs/ndvi.md) · [Проверка случаев](docs/case_review.csv)
-- [x] Проверен пилотный детектор для заданных участков с соседним и сезонным контролем,
-      SCL, лесом/пашней CLMS и дорогами/зданиями OSM. [Код](ndvi_anomaly.py) · [Маски для интеграции](ndvi_masks.py) · [GeoJSON сигналов](docs/ndvi_alerts.geojson)
-- [x] Поиск «участков для проверки» по территории: пиксель против своего поля BRP и окрестности,
-      поле против полей той же культуры, сезон прошлых лет, восстановление через год.
-      Халстерен: найдена санация места сброса. Барле-Нассау: 18 кандидатов в окне 11,6 км²,
-      подтверждённые поля не видны. [Метод и результаты](docs/detector.md) ·
-      [Проверка кандидатов по аэрофото](docs/detector_review.md)
-- [x] Прототип интерфейса: карта алертов «участки для проверки» ([live_map](live_map/README.md))
-- [ ] Питч
+- [x] API reconnaissance; access to STAC/OData/openEO verified (November 2026)
+- [x] Downloaded a 10 m S2 chip through openEO (test point: the Frankfurter Kreuz motorway junction,
+      left over from the dropped idea of counting lorries)
+- [x] Ground truth collected for confirmed dumps in NL/BE with dates and georeferencing.
+      [Catalogue and sources](docs/dumping_cases.md) · [CSV](docs/dumping_cases.csv) · [Cadastral parcels](docs/dumping_parcels.geojson)
+- [x] 289 NDVI observations for five sites. At Halsteren a repeated signal appeared
+      after the remediation. [Results and chart](docs/ndvi.md) · [Case review](docs/case_review.csv)
+- [x] Pilot detector for given sites verified, with neighbour and seasonal controls,
+      SCL, CLMS forest/cropland and OSM roads/buildings. [Code](ndvi_anomaly.py) · [Masks for integration](ndvi_masks.py) · [Signal GeoJSON](docs/ndvi_alerts.geojson)
+- [x] Area search for "plots to check": pixel vs its own BRP field and surroundings,
+      field vs fields with the same crop, the same season in earlier years, recovery one year later.
+      Halsteren: the remediation of the dump site was found. Baarle-Nassau: 18 candidates in an 11.6 km² window,
+      the confirmed fields are not visible. [Method and results](docs/detector.md) ·
+      [Aerial-photo check of candidates](docs/detector_review.md)
+- [x] Interface prototype: map of "plots to check" alerts ([live_map](live_map/README.md))
+- [ ] Pitch
 
-## Правила для агентов
+## Rules for agents
 
-- Не коммитить секреты, токены и `.env`. Данные (`data/`, `*.tif`) не коммитить.
-- Не добавлять в коммиты и PR строки об авторстве AI (Co-Authored-By и т.п.).
-- Не выдумывать координаты/даты сбросов — только из проверяемых источников со ссылкой.
-- Общение с командой — на русском.
+- Do not commit secrets, tokens or `.env`. Do not commit data (`data/`, `*.tif`).
+- Do not add AI authorship lines to commits and PRs (Co-Authored-By and the like).
+- Do not invent coordinates or dates of dumps — only from verifiable sources with a link.
+- Talk to the team in Russian.

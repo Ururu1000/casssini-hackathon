@@ -1,14 +1,14 @@
-# Живая карта Sentinel‑2
+# Live Sentinel‑2 map
 
-Выберите область из списка или нажмите «Выбрать центр» на карте и укажите центр окна. Дата по умолчанию — текущая дата UTC. «Сканировать» ищет свежие спутниковые сцены, проверяет облачность и отмечает группы пикселей с падением NDVI. «Пример 2024» запускает тот же анализ заново с датой Халстерена 17 августа 2024 года. Архивный контур из `docs/ndvi_alerts.geojson` можно включать и выключать. Он подписан отдельно от результатов запуска.
+Pick an area from the list, or press "Pick centre" and click the map to set the window centre. The date defaults to the current UTC date. "Scan" looks for fresh satellite scenes, checks cloud cover and marks groups of pixels with an NDVI drop. "2024 example" reruns the same analysis with the Halsteren date of 17 August 2024. The archived outline from `docs/ndvi_alerts.geojson` can be toggled on and off. It is labelled separately from the run results.
 
-Слой «Кандидаты детектора» показывает опубликованные прогоны территориального сканера за 2024 год. Пятна залиты цветом, поля обозначены пунктирным контуром, участки без видимого объяснения выделены ярче. Цвет и карточка берутся из разметки в GeoJSON. Для выгрузки без разметки карта показывает нейтральный контур и сообщает, что оценка по аэрофото ещё не опубликована. Окно Барле‑Нассау охватывает все кандидаты прогона.
+The "Detector candidates" layer shows the published 2024 runs of the area scanner. Patches are filled with colour, fields have a dashed outline, and plots with no visible explanation are highlighted more strongly. The colour and the card come from the review labels in the GeoJSON. For an export without labels the map shows a neutral outline and says that the aerial-photo review has not been published yet. The Baarle‑Nassau window covers all candidates of the run.
 
-Если доступны цветные GeoTIFF, блок «Сравнение снимков Sentinel‑2» показывает один кадр сезонной базы рядом со снимком анализа. Оба фрагмента охватывают одно окно и подписаны датами съёмки. На снимке анализа зоны снижения NDVI показаны полупрозрачной оранжевой заливкой с оранжевым контуром, а выбранный участок выделяется светлее. Кнопка «Крупнее» открывает оба снимка в увеличенном окне. Ссылка «Сравнить снимки» в карточке участка ведёт к этому блоку.
+When colour GeoTIFFs are available, the "Sentinel‑2 image comparison" block shows one frame of the seasonal baseline next to the analysis image. Both chips cover the same window and are labelled with their acquisition dates. On the analysis image, zones of NDVI decrease are shown with a semi-transparent orange fill and an orange outline, and the selected plot is highlighted lighter. The "Larger" button opens both images in an enlarged window. The "Compare images" link in a plot card leads to this block.
 
-## Запуск
+## Running
 
-Из корня репозитория с Node.js 20 или 22+:
+From the repository root with Node.js 20 or 22+:
 
 ```sh
 cd live_map
@@ -16,12 +16,12 @@ npm ci
 npm run dev
 ```
 
-Откройте локальный адрес, напечатанный Vite. `npm run build` создаёт статические файлы в `live_map/dist`. Сборка использует опубликованные в репозитории архивные GeoJSON. Для поиска снимков, анализа и картографической подложки нужен интернет.
+Open the local address printed by Vite. `npm run build` creates static files in `live_map/dist`. The build uses the archived GeoJSON published in the repository. Internet access is needed for scene search, analysis and the base map.
 
-## Данные и обработка
+## Data and processing
 
-- Поисковые запросы идут в публичный [Copernicus Data Space STAC](https://documentation.dataspace.copernicus.eu/APIs/STAC.html). Интерфейс показывает дату последней съёмки из каталога и отдельно дату последней сцены с пригодными пикселями.
-- Файлы каналов CDSE требуют авторизации. Демо сопоставляет продукты CDSE с открытыми копиями [Earth Search](https://registry.opendata.aws/sentinel-2-l2a-cogs/) по спутнику, времени съёмки и тайлу. Через HTTP Range считываются окна B04, B08 и SCL на одном тайле Sentinel‑2. API openEO остаётся отдельным авторизованным путём проекта. Демо выполняет анализ в браузере.
-- Текущий интервал — до 42 дней перед указанной датой. Среди покрывающих область продуктов используются до двух пригодных дат с интервалом от трёх дней. Сезонная база — до двух сцен на каждый из трёх предыдущих лет в окне ±19 дней вокруг той же календарной даты. Требуется не менее двух лет базы для каждого пикселя. Маска оставляет SCL 4 и 5. От сцены требуется не менее 45% пригодных пикселей.
-- В сравнение входят пиксели с базовым NDVI от 0,35. Пиксельный спад корректируется на медианное изменение в области. Группы от четырёх смежных 10-метровых пикселей с падением от 0,20 очерчиваются прямоугольниками. Площадь в карточке считается по пикселям группы. Сигнал помечается повторным, если снижение видно в достаточной части той же группы на второй пригодной дате. Это облегчённый браузерный поиск сигнала. Для оценки причины требуются дополнительные данные, например сведения об уборке, покосе или санации.
-- При включённой автопроверке открытая видимая вкладка обращается к каталогу каждые 15 минут и запускает сканирование при изменении последнего продукта. Если облака или задержка публикации ограничивают доступ, интерфейс показывает это. Частота обновления результата определяется пролётами и появлением пригодной съёмки.
+- Search requests go to the public [Copernicus Data Space STAC](https://documentation.dataspace.copernicus.eu/APIs/STAC.html). The interface shows the date of the latest acquisition in the catalogue and, separately, the date of the latest scene with usable pixels.
+- CDSE band files require authentication. The demo matches CDSE products with the open [Earth Search](https://registry.opendata.aws/sentinel-2-l2a-cogs/) copies by satellite, acquisition time and tile. Windows of B04, B08 and SCL on one Sentinel‑2 tile are read through HTTP Range. The openEO API remains a separate authenticated path of the project. The demo runs the analysis in the browser.
+- The current interval is up to 42 days before the given date. Among the products covering the area, up to two usable dates at least three days apart are used. The seasonal baseline is up to two scenes for each of the three previous years in a ±19-day window around the same calendar date. At least two baseline years are required for each pixel. The mask keeps SCL 4 and 5. A scene must have at least 45% usable pixels.
+- Pixels with baseline NDVI of 0.35 or more enter the comparison. The per-pixel drop is corrected for the median change across the area. Groups of at least four adjacent 10 m pixels with a drop of 0.20 or more are outlined with rectangles. The area in the card is counted from the group's pixels. A signal is marked as repeated if the drop is visible in a sufficient part of the same group on the second usable date. This is a lightweight in-browser signal search. Judging the cause needs extra data, for example information on harvest, mowing or remediation.
+- With auto-check on, an open visible tab queries the catalogue every 15 minutes and starts a scan when the latest product changes. If clouds or publication delays limit access, the interface says so. How often the result updates depends on overpasses and on usable acquisitions appearing.

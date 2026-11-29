@@ -23,27 +23,27 @@ const regions = {
   baarle: [4.885, 51.412, 4.935, 51.442],
   hamont: [5.512, 51.267, 5.530, 51.279],
 };
-const stations = { 'nl-rijsbergen-2020': 'Рейсберген · MDMA в грунтовой воде',
-  'nl-baarle-q203-2024': 'Барле‑Нассау · поле Q203', 'nl-baarle-r765-2024': 'Барле‑Нассау · поле R765',
-  'nl-baarle-gorpeind-field-2024': 'Барле‑Нассау · Горпейнд' };
+const stations = { 'nl-rijsbergen-2020': 'Rijsbergen · MDMA in groundwater',
+  'nl-baarle-q203-2024': 'Baarle‑Nassau · field Q203', 'nl-baarle-r765-2024': 'Baarle‑Nassau · field R765',
+  'nl-baarle-gorpeind-field-2024': 'Baarle‑Nassau · Gorpeind' };
 const sources = {
   halsteren: 'https://www.omwb.nl/nieuws/sanering-grootste-drugslozingsput-van-het-land-van-start',
   browser: 'https://browser.dataspace.copernicus.eu/',
   detectorReview: 'https://github.com/Ururu1000/casssini-hackathon/blob/127c2e5/docs/detector_review.md',
 };
 const reviewClasses = new Map([
-  ['remediation', { label: 'Санация', color: '#235baf' }],
-  ['construction', { label: 'Стройка / земляные работы', color: '#925700' }],
-  ['yard', { label: 'Двор / хозяйственная площадка', color: '#693aa6' }],
-  ['agriculture', { label: 'Агротехника', color: '#33723b' }],
-  ['unexplained', { label: 'Причина неясна · участок для проверки', color: '#d00c51' }],
+  ['remediation', { label: 'Remediation', color: '#235baf' }],
+  ['construction', { label: 'Construction / earthworks', color: '#925700' }],
+  ['yard', { label: 'Yard / working area', color: '#693aa6' }],
+  ['agriculture', { label: 'Farming practice', color: '#33723b' }],
+  ['unexplained', { label: 'Cause unclear · plot to check', color: '#d00c51' }],
 ]);
-const unreviewed = { label: 'Оценка по аэрофото не опубликована', color: '#4a616c' };
+const unreviewed = { label: 'Aerial-photo review not published', color: '#4a616c' };
 const labels = {
-  no_catalog: 'За последние 42 дня до выбранной даты каталог не вернул снимков.',
-  unmatched: 'Снимки есть в CDSE. Для этой области пока нет совпадающих окон GeoTIFF, покрывающих её целиком.',
-  clouds: 'В доступных сценах недостаточно пригодных пикселей. Попробуйте другую дату или область.',
-  short_baseline: 'Пригодные свежие снимки есть. Для анализа не хватает двух исторических сезонов.',
+  no_catalog: 'The catalogue returned no images for the 42 days before the selected date.',
+  unmatched: 'CDSE has images. There are no matching GeoTIFF windows yet that cover this whole area.',
+  clouds: 'The available scenes have too few usable pixels. Try another date or area.',
+  short_baseline: 'Usable recent images exist, but two historical seasons are missing for the analysis.',
 };
 
 let area = HOME;
@@ -96,13 +96,13 @@ function details(title, rows, text, link, footer) {
 const historicLayer = L.geoJSON(archive, {
   style: { color: '#d4e5e8', dashArray: '5 4', weight: 2, fillColor: '#aac2cb', fillOpacity: 0.22 },
   onEachFeature(feature, layer) {
-    layer.bindTooltip('Халстерен · архивный сигнал');
+    layer.bindTooltip('Halsteren · archived signal');
     layer.on('click', () => {
       const p = feature.properties;
-      details('Халстерен · архивный эпизод', [['Первый сигнал', p.first_candidate], ['Повтор', p.confirmed_on],
-        ['Падение относительно контроля', formatNDVI(p.max_gap_drop)]],
-      'Эпизод из опубликованных результатов проекта связан с документированной вырубкой и выемкой грунта при санации.',
-      ['Материалы о санации', sources.halsteren]);
+      details('Halsteren · archived episode', [['First signal', p.first_candidate], ['Repeat', p.confirmed_on],
+        ['Drop relative to control', formatNDVI(p.max_gap_drop)]],
+      'This episode from the published project results is linked to the documented felling and soil excavation during remediation.',
+      ['Remediation materials', sources.halsteren]);
     });
   },
 });
@@ -112,14 +112,14 @@ const parcelLayer = L.geoJSON(parcels, {
     const p = feature.properties;
     layer.bindTooltip(stations[p.case_id] ?? p.parcel_id);
     layer.on('click', () => details(stations[p.case_id] ?? p.parcel_id,
-      [['Кадастровый участок', p.parcel_id]], 'Архивный контур участка. Фактическая площадь воздействия может быть меньше.',
-      ['Геометрия PDOK', p.source_url]));
+      [['Cadastral parcel', p.parcel_id]], 'Archived parcel outline. The actual affected area may be smaller.',
+      ['PDOK geometry', p.source_url]));
   },
 });
 const archiveLayers = L.layerGroup([historicLayer, parcelLayer]).addTo(map);
 
-const formatNDVI = (value) => new Intl.NumberFormat('ru', { maximumFractionDigits: 3 }).format(value);
-const formatArea = (value) => `${new Intl.NumberFormat('ru').format(value)} м²`;
+const formatNDVI = (value) => new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(value);
+const formatArea = (value) => `${new Intl.NumberFormat('en').format(value)} m²`;
 const optionalNumber = (value, format) => Number.isFinite(value) ? format(value) : '—';
 
 function candidateStyle({ properties: p }) {
@@ -137,22 +137,22 @@ function candidateStyle({ properties: p }) {
 function showCandidate(region, p) {
   if (selecting) return;
   const review = reviewClasses.get(p.review_class) ?? unreviewed;
-  const recovered = p.recovered_next_year === true ? 'Да' : p.recovered_next_year === false ? 'Нет' : 'Нет данных';
+  const recovered = p.recovered_next_year === true ? 'Yes' : p.recovered_next_year === false ? 'No' : 'No data';
   const ndvi = `${optionalNumber(p.ndvi_baseline, formatNDVI)} → ${optionalNumber(p.ndvi_now, formatNDVI)}`;
-  details(`${region} · кандидат №${p.rank ?? '—'}`, [
-    ['Оценка детектора', optionalNumber(p.score, formatNDVI)],
-    ['Площадь', optionalNumber(p.area_m2, formatArea)],
-    ['Тип', p.kind === 'field' ? 'Контур поля' : p.kind === 'patch' ? 'Пятно' : '—'],
-    ['Местность', p.land ?? '—'], ['NDVI · база и наблюдение', ndvi],
-    ['Восстановление в следующем году', recovered], ['Оценка по аэрофото', review.label],
-  ], p.review_note, ['Отчёт о проверке по аэрофото', sources.detectorReview],
-  p.review_source ?? (review === unreviewed ? null : 'Визуально по аэрофото, без полевой проверки'));
+  details(`${region} · candidate No. ${p.rank ?? '—'}`, [
+    ['Detector score', optionalNumber(p.score, formatNDVI)],
+    ['Area', optionalNumber(p.area_m2, formatArea)],
+    ['Type', p.kind === 'field' ? 'Field outline' : p.kind === 'patch' ? 'Patch' : '—'],
+    ['Land', p.land ?? '—'], ['NDVI · baseline and observed', ndvi],
+    ['Recovered next year', recovered], ['Aerial-photo review', review.label],
+  ], p.review_note, ['Aerial-photo review report', sources.detectorReview],
+  p.review_source ?? (review === unreviewed ? null : 'Visual check of aerial photos, no field check'));
   ui.detail.dataset.layer = 'detector';
   ui.detail.scrollIntoView({ block: 'nearest' });
 }
 
 const detectorLayer = L.featureGroup([
-  ['Халстерен', halsterenCandidates], ['Барле‑Нассау', baarleCandidates],
+  ['Halsteren', halsterenCandidates], ['Baarle‑Nassau', baarleCandidates],
 ].map(([region, raw]) => {
   const { features } = JSON.parse(raw);
   features.sort((a, b) => Number(a.properties.review_class === 'unexplained')
@@ -162,7 +162,7 @@ const detectorLayer = L.featureGroup([
     style: candidateStyle,
     onEachFeature({ properties: p }, layer) {
       const review = reviewClasses.get(p.review_class) ?? unreviewed;
-      const label = `${region} · кандидат №${p.rank ?? '—'} · ${review.label}`;
+      const label = `${region} · candidate No. ${p.rank ?? '—'} · ${review.label}`;
       layer.bindTooltip(element('span', label));
       layer.on('click', () => showCandidate(region, p));
       layer.on('add', () => {
@@ -201,13 +201,13 @@ function selectSignal({ properties: p }, layer) {
   for (const button of ui['result-list'].querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.rank === String(p.rank)));
   }
-  details(`Участок ${p.rank} · изменение растительности`, [
-    ['Снимок Sentinel‑2', p.date], ['Повтор на снимке', p.previousDate ?? 'Пока нет'],
-    ['Площадь пикселей', formatArea(p.squareMeters)], ['Снижение с учётом фона', formatNDVI(p.drop)],
-    ['NDVI на снимке', formatNDVI(p.current)], ['NDVI в прошлые сезоны', formatNDVI(p.baseline)],
-  ], `Контур охватывает группу пикселей. Сцена ${p.sceneId}.`, ['Открыть Copernicus Browser', sources.browser]);
+  details(`Plot ${p.rank} · vegetation change`, [
+    ['Sentinel‑2 image', p.date], ['Repeated on image', p.previousDate ?? 'Not yet'],
+    ['Pixel area', formatArea(p.squareMeters)], ['Drop net of background', formatNDVI(p.drop)],
+    ['NDVI on the image', formatNDVI(p.current)], ['NDVI in earlier seasons', formatNDVI(p.baseline)],
+  ], `The outline covers a group of pixels. Scene ${p.sceneId}.`, ['Open Copernicus Browser', sources.browser]);
   if (!ui.comparison.hidden) {
-    const link = element('a', 'Сравнить снимки');
+    const link = element('a', 'Compare images');
     link.href = '#comparison';
     ui.detail.append(link);
   }
@@ -238,7 +238,7 @@ function clearResults() {
   ui.count.textContent = '';
   ui.used.textContent = '—';
   ui.empty.hidden = false;
-  ui.empty.textContent = 'Запустите сканирование, чтобы сравнить снимки с тем же периодом прошлых лет.';
+  ui.empty.textContent = 'Run a scan to compare the images with the same period in earlier years.';
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -291,7 +291,7 @@ function comparisonFrame(label, date, pixels, { width, height }, showChanges = f
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', `${label} · ${date}`);
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('Браузер не поддерживает отображение снимка.');
+  if (!context) throw new Error('The browser cannot display the image.');
   const frame = context.createImageData(width, height);
   for (let i = 0, j = 0; i < pixels.length; i += 3, j += 4) {
     frame.data[j] = pixels[i];
@@ -339,8 +339,8 @@ function openComparisonModal() {
   const { beforeDate, before, currentDate, current, grid, hasChanges } = comparisonData;
   ui['comparison-modal'].style.setProperty('--comparison-aspect', String(grid.width / grid.height));
   ui['comparison-modal-frames'].replaceChildren(
-    comparisonFrame('Сезонный снимок', beforeDate, before, grid),
-    comparisonFrame('Снимок анализа', currentDate, current, grid, hasChanges, 'comparison-modal-legend'),
+    comparisonFrame('Seasonal image', beforeDate, before, grid),
+    comparisonFrame('Analysis image', currentDate, current, grid, hasChanges, 'comparison-modal-legend'),
   );
   ui['comparison-modal-legend'].hidden = !hasChanges;
   if (!ui['comparison-modal'].open) ui['comparison-modal'].showModal();
@@ -366,7 +366,7 @@ function rankReferences(baseline) {
 // Try the ranked frames one by one: a 404 or a broken COG must not hide the
 // comparison while another historical frame is readable. Abort stops the loop.
 async function firstReadable(candidates, grid, signal) {
-  let lastError = new Error('Нет доступных исторических кадров.');
+  let lastError = new Error('No historical frames available.');
   for (const scene of candidates) {
     signal.throwIfAborted();
     try {
@@ -389,10 +389,10 @@ async function renderComparison({ recent, baseline, grid }, signal) {
   ui['comparison-expand'].hidden = true;
   status.hidden = false;
   if (!candidates.length || !latest.visual?.href) {
-    status.textContent = 'Для сравнения не хватает цветных снимков этой области.';
+    status.textContent = 'There are not enough colour images of this area for a comparison.';
     return;
   }
-  status.textContent = 'Загружаем цветные снимки…';
+  status.textContent = 'Loading colour images…';
   try {
     const [{ scene: reference, pixels: before }, current] = await Promise.all([
       firstReadable(candidates, grid, signal),
@@ -409,15 +409,15 @@ async function renderComparison({ recent, baseline, grid }, signal) {
       hasChanges,
     };
     ui['comparison-frames'].replaceChildren(
-      comparisonFrame('Сезонный снимок', reference.date, before, grid),
-      comparisonFrame('Снимок анализа', latest.date, current, grid, hasChanges),
+      comparisonFrame('Seasonal image', reference.date, before, grid),
+      comparisonFrame('Analysis image', latest.date, current, grid, hasChanges),
     );
     ui['comparison-expand'].hidden = false;
     drawComparisonChanges();
     status.hidden = true;
   } catch (error) {
-    status.textContent = signal.aborted ? 'Загрузка снимков остановлена.'
-      : `Не удалось загрузить цветные снимки. ${error.message}`;
+    status.textContent = signal.aborted ? 'Image loading stopped.'
+      : `Could not load the colour images. ${error.message}`;
   }
 }
 
@@ -428,29 +428,29 @@ function renderResults(result) {
   }
   if (result.state !== 'ready') {
     ui.empty.textContent = labels[result.state];
-    showStatus(result.failures ? `${labels[result.state]} Пропущено файлов сцен с ошибками: ${result.failures}.`
+    showStatus(result.failures ? `${labels[result.state]} Scene files skipped due to errors: ${result.failures}.`
       : labels[result.state]);
     return;
   }
   const { features, valid } = detectChanges(result);
   if (!valid) {
-    ui.empty.textContent = 'Слишком мало сопоставимых пикселей между свежей сценой и сезонной базой.';
+    ui.empty.textContent = 'Too few comparable pixels between the recent scene and the seasonal baseline.';
     showStatus(ui.empty.textContent);
     return;
   }
   ui.count.textContent = String(features.length);
   ui.empty.hidden = Boolean(features.length);
-  ui.empty.textContent = 'Участков, прошедших порог изменения, в этом прогоне нет.';
+  ui.empty.textContent = 'No plots passed the change threshold in this run.';
   const shown = features.slice(0, 40);
   signalsLayer.addData({ type: 'FeatureCollection', features: shown });
   signalsLayer.eachLayer((layer) => {
     const p = layer.feature.properties;
-    const button = element('button', `Участок ${p.rank}`);
+    const button = element('button', `Plot ${p.rank}`);
     button.type = 'button';
     button.className = 'result-item';
     button.dataset.rank = p.rank;
     button.setAttribute('aria-pressed', 'false');
-    button.append(element('span', `${p.previousDate ? 'Повторный · ' : ''}${formatArea(p.squareMeters)}`));
+    button.append(element('span', `${p.previousDate ? 'Repeated · ' : ''}${formatArea(p.squareMeters)}`));
     button.addEventListener('click', () => {
       selectSignal(layer.feature, layer);
       map.fitBounds(layer.getBounds(), { padding: [32, 32], maxZoom: 17 });
@@ -459,9 +459,9 @@ function renderResults(result) {
     item.append(button);
     ui['result-list'].append(item);
   });
-  showStatus(`Готово · базовых сезонов: ${result.baseline.length}.${shown.length < features.length ? ` Показаны первые ${shown.length}.` : ''}${
-    result.latestPixelsAvailable ? '' : ' GeoTIFF для последнего продукта CDSE ещё недоступен.'}${
-    result.failures ? ` Пропущено файлов сцен с ошибками: ${result.failures}.` : ''}`);
+  showStatus(`Done · baseline seasons: ${result.baseline.length}.${shown.length < features.length ? ` Showing the first ${shown.length}.` : ''}${
+    result.latestPixelsAvailable ? '' : ' The GeoTIFF for the latest CDSE product is not available yet.'}${
+    result.failures ? ` Scene files skipped due to errors: ${result.failures}.` : ''}`);
 }
 
 function displayCatalog(catalog) {
@@ -480,7 +480,7 @@ async function runScan(catalog) {
   [ui.run, ui.region, ui.end, ui.historical, ui.auto, ui.pick].forEach((control) => { control.disabled = true; });
   ui.stop.hidden = false;
   ui.progress.hidden = false;
-  showStatus('Ищем сцены в каталоге Copernicus…');
+  showStatus('Searching the Copernicus catalogue for scenes…');
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(180000)]);
   try {
     const result = await scanSentinel(area, ui.end.value, signal, showStatus, catalog);
@@ -490,9 +490,9 @@ async function runScan(catalog) {
     renderResults(result);
     await renderComparison(result, signal);
   } catch (error) {
-    if (controller.signal.aborted) showStatus('Сканирование остановлено.');
-    else if (signal.aborted) showStatus('Истекло время ожидания снимков. Повторите проверку.', true);
-    else showStatus(`Сканирование прервано. ${error.message}`, true);
+    if (controller.signal.aborted) showStatus('Scan stopped.');
+    else if (signal.aborted) showStatus('Timed out waiting for images. Try again.', true);
+    else showStatus(`Scan interrupted. ${error.message}`, true);
   } finally {
     running = null;
     [ui.run, ui.region, ui.end, ui.historical, ui.auto, ui.pick].forEach((control) => { control.disabled = false; });
@@ -506,15 +506,15 @@ async function refreshCatalog(auto = false) {
   probe?.abort();
   const controller = new AbortController();
   probe = controller;
-  if (!auto) showStatus('Запрашиваем каталог Copernicus…');
+  if (!auto) showStatus('Querying the Copernicus catalogue…');
   try {
     const catalog = await currentCatalog(area, ui.end.value, controller.signal);
     controller.signal.throwIfAborted();
     const product = displayCatalog(catalog);
     if (auto && product && product.id !== scannedProduct) await runScan(catalog);
-    else if (!auto) showStatus(product ? 'Каталог подключён. Можно проверить область.' : labels.no_catalog);
+    else if (!auto) showStatus(product ? 'Catalogue connected. You can check the area.' : labels.no_catalog);
   } catch (error) {
-    if (!controller.signal.aborted) showStatus(`Каталог Copernicus недоступен. ${error.message}`, true);
+    if (!controller.signal.aborted) showStatus(`The Copernicus catalogue is unavailable. ${error.message}`, true);
   }
 }
 
@@ -580,12 +580,12 @@ ui.pick.addEventListener('click', () => {
   selecting = !selecting;
   ui.pick.setAttribute('aria-pressed', String(selecting));
   ui.map.classList.toggle('map-picking', selecting);
-  if (selecting && !running) showStatus('Нажмите на карту, чтобы выбрать центр области.');
+  if (selecting && !running) showStatus('Click the map to pick the area centre.');
 });
 map.on('click', ({ latlng: { lat, lng } }) => {
   if (!selecting || running) return;
   if (lat < 49.4 || lat > 54 || lng < 2.4 || lng > 7.3) {
-    showStatus('Выберите центр в пределах Нидерландов или Бельгии.', true);
+    showStatus('Pick a centre within the Netherlands or Belgium.', true);
     return;
   }
   selecting = false;
