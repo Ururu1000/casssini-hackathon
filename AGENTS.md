@@ -1,3 +1,5 @@
+See README.md for full project context.
+
 # Rules for agents
 
 - Do not commit secrets, tokens or `.env`. Do not commit data (`data/`, `*.tif`).
