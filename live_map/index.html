@@ -8,56 +8,84 @@
 </head>
 <body>
   <header class="masthead">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">◈</span><div><strong>CASSINI</strong><span>Vegetation monitoring</span></div></div>
-    <div class="mission"><span class="mission-mark" aria-hidden="true"></span> Copernicus Sentinel‑2</div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">◈</span><strong>CASSINI</strong></div>
+    <h1>Vegetation change map</h1>
+    <div class="mission">Copernicus Sentinel‑2</div>
   </header>
   <main class="workspace">
+    <section class="scan-bar" aria-label="Scan settings">
+      <div class="scan-controls">
+        <div class="area-field">
+          <label class="input-label" for="region">Scan area</label>
+          <select id="region">
+            <option value="halsteren">Halsteren, Netherlands</option>
+            <option value="rijsbergen">Rijsbergen, Netherlands</option>
+            <option value="baarle">Baarle‑Nassau, Netherlands</option>
+            <option value="hamont">Beverbeek, Belgium</option>
+            <option value="custom" disabled>Picked on the map</option>
+          </select>
+        </div>
+        <div class="date-field">
+          <label class="input-label" for="end">Through date (UTC)</label>
+          <input id="end" type="date" required>
+        </div>
+        <div class="scan-actions">
+          <button id="run" class="primary" type="button">Scan area</button>
+          <button id="stop" class="primary" type="button" hidden>Stop scan</button>
+          <button id="historical" class="quiet" type="button">Try 2024 example</button>
+        </div>
+      </div>
+      <div class="scan-status">
+        <p id="status" role="status" aria-live="polite">Querying the Copernicus catalogue…</p>
+        <details class="disclosure catalogue">
+          <summary>Scene info</summary>
+          <div class="disclosure-body">
+            <dl class="scene-data">
+              <div><dt>Latest CDSE image</dt><dd id="latest">—</dd></div>
+              <div><dt>Latest usable</dt><dd id="used">—</dd></div>
+              <div><dt>Checked at (UTC)</dt><dd id="checked">—</dd></div>
+            </dl>
+            <label class="toggle"><input id="auto" type="checkbox"> Check for new scenes every 15 minutes</label>
+          </div>
+        </details>
+      </div>
+      <progress id="progress" hidden aria-label="Analysis in progress"></progress>
+    </section>
     <section class="map-pane" aria-label="Plot map">
       <div id="map" aria-label="Interactive map"></div>
       <div class="map-tools">
         <button id="fit" class="map-button" type="button">Fit area</button>
         <button id="pick" class="map-button" type="button" aria-pressed="false">Pick centre</button>
+        <details class="disclosure layers">
+          <summary>Layers</summary>
+          <div class="disclosure-body">
+            <label class="toggle"><input id="context" type="checkbox" checked> Archived plots</label>
+            <label class="toggle"><input id="detector" type="checkbox" checked> Detector candidates</label>
+          </div>
+        </details>
       </div>
-      <div class="legend" aria-label="Legend">
-        <span><i class="swatch area"></i> Analysis area</span>
-        <span><i class="swatch signal"></i> Run signals</span>
-        <span><i class="swatch archive"></i> Archive layer</span>
-        <span id="detector-key"><i class="swatch unexplained"></i> Candidates · cause unclear</span>
+      <div class="legend" aria-label="Map legend">
+        <span><i class="swatch area" aria-hidden="true"></i> Scan area</span>
+        <span id="signal-key" hidden><i class="swatch signal" aria-hidden="true"></i> Detected change</span>
+        <span id="archive-key"><i class="swatch archive" aria-hidden="true"></i> Archived plot</span>
+        <span id="detector-key"><i class="swatch unexplained" aria-hidden="true"></i> Unexplained candidate</span>
       </div>
     </section>
-    <aside class="panel" aria-label="Settings and results">
-      <section class="panel-section">
-        <h1>Vegetation change map</h1>
-        <label class="input-label" for="region">Area</label>
-        <select id="region">
-          <option value="halsteren">Halsteren, Netherlands</option>
-          <option value="rijsbergen">Rijsbergen, Netherlands</option>
-          <option value="baarle">Baarle‑Nassau, Netherlands</option>
-          <option value="hamont">Beverbeek, Belgium</option>
-          <option value="custom" disabled>Picked on the map</option>
-        </select>
-        <label class="input-label" for="end">Images up to and including (UTC)</label>
-        <input id="end" type="date" required>
-        <div class="actions">
-          <button id="run" class="primary" type="button">Scan</button>
-          <button id="stop" type="button" hidden>Stop</button>
-          <button id="historical" type="button">2024 example</button>
-        </div>
-        <label class="toggle"><input id="auto" type="checkbox"> Check for new scenes every 15 minutes</label>
-        <label class="toggle"><input id="context" type="checkbox" checked> Show archived plots</label>
-        <label class="toggle"><input id="detector" type="checkbox" checked> Detector candidates</label>
-      </section>
-      <section class="panel-section status-area" aria-labelledby="status-title">
-        <h2 id="status-title">Sentinel‑2 data</h2>
-        <div class="metric"><span>Latest CDSE image</span><strong id="latest">—</strong></div>
-        <div class="metric"><span>Latest usable</span><strong id="used">—</strong></div>
-        <div class="metric"><span>Checked at (UTC)</span><strong id="checked">—</strong></div>
-        <p id="status" role="status" aria-live="polite">Querying the Copernicus catalogue…</p>
-        <progress id="progress" hidden aria-label="Analysis in progress"></progress>
-      </section>
-      <section class="panel-section" id="comparison" aria-labelledby="comparison-title" hidden>
+    <aside class="review-panel" aria-labelledby="results-title">
+      <header class="review-head">
+        <h2 id="results-title" tabindex="-1">Plots to check <span id="count"></span></h2>
+      </header>
+      <div id="detail" hidden>
+        <button id="detail-close" class="quiet" type="button" aria-label="Close plot details">×</button>
+        <div id="detail-content"></div>
+      </div>
+      <div class="results">
+        <p id="empty">Scan the area to find changes, or select a plot on the map to see its details.</p>
+        <ol id="result-list" aria-label="Scan results"></ol>
+      </div>
+      <section id="comparison" aria-labelledby="comparison-title" hidden>
         <div class="comparison-head">
-          <h2 id="comparison-title">Sentinel‑2 image comparison</h2>
+          <h3 id="comparison-title">Sentinel‑2 comparison</h3>
           <button id="comparison-expand" class="comparison-expand" type="button" hidden aria-label="Open the images larger" title="Open larger">
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M10 2h4v4M6 14H2v-4M14 2l-5 5M2 14l5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -69,13 +97,7 @@
         <div id="comparison-frames"></div>
         <p id="comparison-legend" class="comparison-legend" hidden><i class="swatch signal" aria-hidden="true"></i> NDVI decrease zones</p>
       </section>
-      <section class="panel-section results" aria-labelledby="results-title">
-        <h2 id="results-title">Plots to check <span id="count"></span></h2>
-        <p id="empty">Run a scan to compare the images with the same period in earlier years.</p>
-        <ol id="result-list"></ol>
-        <div id="detail" hidden></div>
-      </section>
-      <footer class="panel-footer">Images and dates: Copernicus. Pixel windows: Earth Search. Signals need on-site checking.</footer>
+      <footer class="review-footer">Imagery from Copernicus and Earth Search. Detected changes need on-site verification.</footer>
     </aside>
   </main>
   <dialog id="comparison-modal" class="comparison-modal" aria-labelledby="comparison-modal-title">
