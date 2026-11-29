@@ -15,11 +15,11 @@ from matplotlib.patches import Patch
 from ndvi_sites import ROOT
 
 PILOT = {
-    "nl-halsteren-2021": ("Halsteren · лес", "2021-03-23", "2021-03-23"),
-    "nl-rijsbergen-2020": ("Rijsbergen · лес", "2020-02-01", "2020-03-31"),
-    "nl-baarle-q203-2024": ("Baarle-Nassau Q203 · пашня", "2024-03-20", "2024-03-20"),
-    "nl-baarle-r765-2024": ("Baarle-Nassau R765 · пашня", "2024-05-21", "2024-05-21"),
-    "nl-baarle-gorpeind-field-2024": ("Gorpeind · проба навоза на поверхности", "2024-05-21", "2024-05-21"),
+    "nl-halsteren-2021": ("Halsteren · forest", "2021-03-23", "2021-03-23"),
+    "nl-rijsbergen-2020": ("Rijsbergen · forest", "2020-02-01", "2020-03-31"),
+    "nl-baarle-q203-2024": ("Baarle-Nassau Q203 · cropland", "2024-03-20", "2024-03-20"),
+    "nl-baarle-r765-2024": ("Baarle-Nassau R765 · cropland", "2024-05-21", "2024-05-21"),
+    "nl-baarle-gorpeind-field-2024": ("Gorpeind · surface manure sample", "2024-05-21", "2024-05-21"),
 }
 
 
@@ -35,7 +35,7 @@ def plot(series, scores, output):
     if not ids:
         for ax in panels[0]:
             ax.set_axis_off()
-        fig.text(.5, .5, "Нет пригодных наблюдений за выбранный период", ha="center", va="center")
+        fig.text(.5, .5, "No usable observations for the selected period", ha="center", va="center")
     colors = {"site": "#116959", "control": "#a2aab4", "gap": "#365885", "alert": "#ba4622"}
     for i, cid in enumerate(ids):
         left, right = panels[i]
@@ -56,7 +56,7 @@ def plot(series, scores, output):
             data_min, data_max = ax.get_ylim()
             ax.set(ylim=(min(lower, data_min), max(upper, data_max)), ylabel=ylabel)
         left.set_title(label, loc="left", fontweight="bold", fontsize=11, pad=4)
-        right.set_title("Участок минус соседний контроль", loc="left", fontsize=10, pad=4)
+        right.set_title("Site minus neighbour control", loc="left", fontsize=10, pad=4)
         for ax in (left, right):
             if start is not None:
                 a, b = date.fromisoformat(start), date.fromisoformat(end)
@@ -71,19 +71,19 @@ def plot(series, scores, output):
             ax.grid(axis="y", alpha=.2)
             ax.spines[["top", "right"]].set_visible(False)
     if ids:
-        title = "Sentinel-2  ·  Состояние растительности"
+        title = "Sentinel-2  ·  Vegetation condition"
         if ids == list(PILOT):
-            title += " на пяти площадках"
+            title += " at five sites"
         fig.suptitle(title, x=.065, ha="left", y=.988, fontsize=17, fontweight="bold")
         legend = [Line2D([], [], ls="", marker="o", color=colors[k], label=t, markersize=5)
-                  for k, t in (("site", "Участок"), ("control", "Соседний контроль"))]
-        legend += [Line2D([], [], ls=":", color="#83669c", label="Обнаружение, жалобы или проба"),
-                   Patch(facecolor="#ead19a", label="Санация в Halsteren"),
-                   Line2D([], [], ls="", marker="D", color=colors["alert"], markersize=5, label="Повторный сигнал")]
+                  for k, t in (("site", "Site"), ("control", "Neighbour control"))]
+        legend += [Line2D([], [], ls=":", color="#83669c", label="Discovery, complaints or sample"),
+                   Patch(facecolor="#ead19a", label="Remediation at Halsteren"),
+                   Line2D([], [], ls="", marker="D", color=colors["alert"], markersize=5, label="Repeated signal")]
         fig.legend(handles=legend, loc="upper left", bbox_to_anchor=(.059,.958), ncol=5,
                    fontsize=9, frameon=False, handlelength=1.5, columnspacing=1.2)
         fig.subplots_adjust(left=.07, right=.985, top=.905, bottom=.045, wspace=.23, hspace=.58)
-        fig.text(.07, .009, "Одна точка — одна пригодная дата. Источники: Copernicus Sentinel-2 L2A, CLMS LC100 и OpenStreetMap.",
+        fig.text(.07, .009, "One dot = one usable date. Sources: Copernicus Sentinel-2 L2A, CLMS LC100 and OpenStreetMap.",
                  color="#414b55", fontsize=9)
     output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output, dpi=165)
