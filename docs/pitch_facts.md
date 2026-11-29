@@ -1,76 +1,76 @@
-# Факты и цифры для питча
+# Facts and figures for the pitch
 
-Опорный материал: что мы сделали, какие у нас цифры и где граница метода. Каждая цифра ведёт к документу в репозитории. Формат питча решает команда.
+Reference material: what we did, what our numbers are and where the method stops. Every figure leads to a document in the repository. The team decides the pitch format.
 
-## Проблема
+## The problem
 
-- Нидерланды и Бельгия — главный центр производства синтетических наркотиков в ЕС (отчёты EUDA и Европола). Производство даёт много литров токсичных отходов на каждый килограмм амфетамина или MDMA. Их сливают в лесах, полях и канавах, а за очистку платят муниципалитеты и землевладельцы.
-- Сбросы находят случайно: по запаху, по жалобам, при обходах. Площадь сельской местности огромна, а инспекторов мало.
+- The Netherlands and Belgium are the main hub of synthetic drug production in the EU (EUDA and Europol reports). Production leaves many litres of toxic waste for every kilogram of amphetamine or MDMA. It is poured out in forests, fields and ditches, and municipalities and landowners pay for the clean-up.
+- Dumps are found by chance: by smell, through complaints, on patrols. The countryside is huge and inspectors are few.
 
-## Чего мы сознательно не обещаем
+## What we deliberately do not promise
 
-- **Обнаружение лабораторий по газам.** Пиксель Sentinel-5P — около 5,5×3,5 км, и прибор измеряет NO₂, SO₂, CO, CH₄, а не растворители. Выброс одной лаборатории на порядки меньше выброса заводской трубы.
-- **Обнаружение самого пролива.** Задокументированные сбросы имеют размер от 1×9 м (Хамонт-Ахел) до нескольких десятков м². Пиксель Sentinel-2 — 100 м².
-- **Обвинения.** Система выдаёт участки для проверки, решение принимает человек.
+- **Detecting labs by their gases.** A Sentinel-5P pixel is about 5.5×3.5 km, and the instrument measures NO₂, SO₂, CO and CH₄, not solvents. The emission of one lab is orders of magnitude smaller than that of a factory stack.
+- **Detecting the spill itself.** Documented dumps range from 1×9 m (Hamont-Achel) to a few tens of m². A Sentinel-2 pixel is 100 m².
+- **Accusations.** The system outputs plots to check; a person makes the decision.
 
-## Данные, которые мы собрали
+## The data we collected
 
-- **Каталог из 22 случаев** сбросов отходов наркопроизводства в NL, BE и DE (18 / 3 / 1). У каждого есть источник: решения Raad van State, суды, полиция, провинции. Указано, что означает дата (`date_basis`), и уровень доказанности: 4 случая с инструментальным обнаружением вещества в среде, 6 с идентифицированными отходами, 5 со связью с конкретной лабораторией. [docs/dumping_cases.md](dumping_cases.md)
-- **Геопривязка.** У 6 случаев есть точный участок, у 3 — ориентир, у 12 — только улица или зона поиска, 1 случай обезличен. Для 4 случаев есть кадастровые контуры PDOK (6 участков), плюс отдельный пилот в Халстерене. Пиксельных меток на обучение модели хватает именно на столько, поэтому модель мы не обучали, а строили детектор на физике и правилах.
+- **A catalogue of 22 cases** of drug production waste dumps in NL, BE and DE (18 / 3 / 1). Each has a source: Raad van State rulings, courts, police, provinces. It states what the date means (`date_basis`) and the level of evidence: 4 cases with instrumental detection of the substance in the environment, 6 with identified waste, 5 linked to a specific lab. [docs/dumping_cases.md](dumping_cases.md)
+- **Georeferencing.** 6 cases have an exact plot, 3 a landmark, 12 only a street or search area, 1 case is anonymised. 4 cases have PDOK cadastral outlines (6 parcels), plus the separate Halsteren pilot. That is all the pixel labels there are for training a model, so we did not train one and built the detector on physics and rules instead.
 
-## Что показали спутниковые данные
+## What the satellite data showed
 
-**Известные участки.** Сброс в момент события не виден ни на одном. Это проверено двумя независимыми методами: [docs/ndvi.md](ndvi.md) — 289 наблюдений «участок–дата» и [docs/detector.md](detector.md) — все сезоны, до 317 сцен на участок.
+**Known sites.** The dump is not visible at the time of the event at any of them. This was checked with two independent methods: [docs/ndvi.md](ndvi.md) — 289 "site–date" observations, and [docs/detector.md](detector.md) — all seasons, up to 317 scenes per site.
 
-| Участок | Событие | В момент события | Позже |
+| Site | Event | At the time of the event | Later |
 |---|---|---|---|
-| Халстерен | яма с отходами кокаина, обнаружена 03.2021 | сигнала нет | устойчивый сигнал с 10.2023: вырубка и выемка грунта при санации |
-| Рейсберген | MDMA в грунтовой воде, 2020 | сигнала нет | — |
-| Барле-Нассау Q203, R765 | метамфетамин в пробах, 2024 | сигнала нет | — |
+| Halsteren | pit with cocaine waste, discovered 03.2021 | no signal | persistent signal from 10.2023: felling and soil excavation during remediation |
+| Rijsbergen | MDMA in groundwater, 2020 | no signal | — |
+| Baarle-Nassau Q203, R765 | methamphetamine in samples, 2024 | no signal | — |
 
-**Почему так.** Нормальная работа фермы меняет NDVI на 0,3–0,5: уборка, покос, смена культуры. Сброс, даже если заметен, даёт около 0,1. На поле Q203 культура менялась каждый год (свёкла → картофель → кукуруза → лук → свёкла, по данным BRP), и в год сброса там рос лук с естественно низким NDVI. Если сравнивать Q203 с пятью другими полями лука на участке, оно не хуже них. [docs/detector.md](detector.md)
+**Why.** Normal farm work changes NDVI by 0.3–0.5: harvest, mowing, crop changes. A dump, even when visible, gives about 0.1. On field Q203 the crop changed every year (beet → potatoes → maize → onions → beet, per BRP), and in the year of the dump it grew onions, which have a naturally low NDVI. Compared with five other onion fields in the area, Q203 is no worse than them. [docs/detector.md](detector.md)
 
-**Что метод видит.** Изменения масштаба сотен и тысяч м², которые не объясняются сезоном и агротехникой. В Халстерене поиск по территории 1,4×1,3 км выдал 2 кандидата, один из них — санация места сброса.
+**What the method does see.** Changes of hundreds and thousands of m² that the season and farming practice do not explain. At Halsteren the area search over 1.4×1.3 km returned 2 candidates, one of them the remediation of the dump site.
 
-## Продукт: короткий список участков для проверки
+## The product: a short list of plots to check
 
-`detector.scan` берёт территорию и год, на выходе даёт ранжированный GeoJSON. Внутри:
-- **Сравнение пикселя со своим полем на ту же дату.** Использует открытые поля BRP с культурой по годам. Покос, уборка и вспашка затрагивают всё поле сразу и не срабатывают.
-- **Сравнение поля с полями той же культуры.** Ловит внесение отходов на поле целиком.
-- **Сравнение с тем же сезоном прошлых лет и проверка восстановления через год.**
-- **Маски.** Дороги и здания OSM исключаются, лес CLMS сравнивается с лесом.
+`detector.scan` takes an area and a year and outputs a ranked GeoJSON. Inside:
+- **Each pixel is compared with its own field on the same date.** Uses the open BRP fields with the crop per year. Mowing, harvest and ploughing affect the whole field at once and do not trigger.
+- **Each field is compared with fields of the same crop.** Catches waste spread over a whole field.
+- **Comparison with the same season in earlier years, and a recovery check one year later.**
+- **Masks.** OSM roads and buildings are excluded; CLMS forest is compared with forest.
 
-**Барле-Нассау 2024.** Окно около 11,6 км², из них около 7,6 км² — поля BRP, где каждый год меняются культуры. Кандидатов получилось 18. В независимом разборе наивное правило «поле минус соседи < −0,15» на тех же полях срабатывало на 38% снимков (это цифры рецензента, в репозитории их нет). Проверка 18 кандидатов по аэрофото PDOK заняла около 10 минут. [docs/detector_review.md](detector_review.md)
+**Baarle-Nassau 2024.** A window of about 11.6 km², of which about 7.6 km² are BRP fields where crops change every year. 18 candidates came out. In an independent review, a naive "field minus neighbours < −0.15" rule triggered on 38% of the images of the same fields (these are the reviewer's figures; they are not in the repository). Checking the 18 candidates against PDOK aerial photos took about 10 minutes. [docs/detector_review.md](detector_review.md)
 
-| Класс | Кандидатов |
+| Class | Candidates |
 |---|---:|
-| стройка, земляные работы, расчистка | 5 |
-| двор, сад, хозяйственная площадка | 4 |
-| агротехника, культура | 6 |
-| без видимой причины, передать на проверку | 3 |
+| construction, earthworks, clearing | 5 |
+| yard, garden, working area | 4 |
+| farming practice, crop | 6 |
+| no visible cause, pass on for checking | 3 |
 
-## Как это работает у заказчика
+## How it works for a customer
 
-1. **Заказчик.** Муниципалитет, провинция или омгевингсдинст (OMWB) задаёт свою территорию.
-2. **Раз в сезон.** Детектор выдаёт короткий список, где для каждого кандидата есть оценка, площадь и тип земли.
-3. **Отсев у монитора.** Инспектор отсекает стройки и агротехнику по аэрофото, это секунды на кандидата.
-4. **Проверка на месте.** Остаток проверяется на месте или сверяется с жалобами и наводками полиции.
+1. **Customer.** A municipality, province or environmental service (omgevingsdienst, e.g. OMWB) sets its area.
+2. **Once a season.** The detector outputs a short list with a score, area and land type for each candidate.
+3. **Screening at the desk.** An inspector dismisses construction and farming practice using aerial photos, seconds per candidate.
+4. **On-site check.** The rest is checked on site or matched against complaints and police tips.
 
-Каталог сбросов работает как наземная наводка для зон, где спутник бессилен.
+The dump catalogue serves as a ground lead for areas where the satellite is powerless.
 
-## Ограничения, которые мы называем сами
+## Limitations we state ourselves
 
-- **Масштаб.** Мелкие проливы меньше примерно 400 м² не видны.
-- **Нет подтверждённого случая**, когда детектор нашёл бы сброс раньше людей.
-- **Облака.** В Халстерене по локальной маске чистыми оказались 160 из 468 сцен за 2017–2026. Sentinel-1 (радар) как дополнение пока не подключён.
-- **Свежесть масок.** Маски OSM у нас из архива 2019 года, поэтому новые кварталы дают ложные срабатывания. Следующий шаг — BAG и Top10NL.
+- **Scale.** Small spills below roughly 400 m² are not visible.
+- **There is no confirmed case** of the detector finding a dump before people did.
+- **Clouds.** At Halsteren 160 of 468 scenes over 2017–2026 were clear under the local mask. Sentinel-1 (radar) is not connected yet as a complement.
+- **Mask freshness.** Our OSM masks come from a 2019 archive, so new housing blocks cause false positives. The next step is BAG and Top10NL.
 
-## Источники данных
+## Data sources
 
-Все открытые:
-- Copernicus Sentinel-2 L2A (через Earth Search и CDSE);
+All open:
+- Copernicus Sentinel-2 L2A (through Earth Search and CDSE);
 - BRP Gewaspercelen (RVO, PDOK);
-- аэрофото PDOK Luchtfoto;
+- PDOK Luchtfoto aerial photos;
 - CLMS LC100;
 - OpenStreetMap;
-- кадастр PDOK.
+- PDOK cadastre.
