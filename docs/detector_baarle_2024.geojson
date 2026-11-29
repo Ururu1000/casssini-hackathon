@@ -70,7 +70,7 @@
     "ndvi_now": 0.202,
     "ndvi_baseline": 0.48,
     "area_m2": 600,
-    "land": "вне полей BRP",
+    "land": "outside BRP fields",
     "recovered_next_year": false,
     "rank": 1,
     "lon": 4.921988,
@@ -79,8 +79,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "yard",
-    "review_note": "Двор предприятия, площадка заставлена",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Business yard, the area is filled with stored items",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -128,7 +128,7 @@
     "ndvi_now": 0.384,
     "ndvi_baseline": 0.709,
     "area_m2": 1100,
-    "land": "лес (CLMS), вне полей BRP",
+    "land": "forest (CLMS), outside BRP fields",
     "recovered_next_year": true,
     "rank": 2,
     "lon": 4.934656,
@@ -137,8 +137,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "yard",
-    "review_note": "Сад у дома расчищен до грунта; рядом земляные работы",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Garden by a house cleared to bare ground; earthworks next to it",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -202,7 +202,7 @@
     "ndvi_now": 0.323,
     "ndvi_baseline": 0.636,
     "area_m2": 500,
-    "land": "вне полей BRP",
+    "land": "outside BRP fields",
     "recovered_next_year": false,
     "rank": 3,
     "lon": 4.902405,
@@ -211,8 +211,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "yard",
-    "review_note": "Полоса у конюшни и манежа",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Strip by a stable and riding arena",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -260,7 +260,7 @@
     "ndvi_now": 0.257,
     "ndvi_baseline": 0.686,
     "area_m2": 800,
-    "land": "вне полей BRP",
+    "land": "outside BRP fields",
     "recovered_next_year": false,
     "rank": 4,
     "lon": 4.932645,
@@ -269,8 +269,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "construction",
-    "review_note": "Двор за домами, в 2025 новая постройка",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Yard behind houses, a new building in 2025",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -688,7 +688,7 @@
     "ndvi_now": 0.198,
     "ndvi_baseline": 0.559,
     "area_m2": 12400,
-    "land": "вне полей BRP",
+    "land": "outside BRP fields",
     "recovered_next_year": false,
     "rank": 5,
     "lon": 4.929082,
@@ -697,8 +697,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "construction",
-    "review_note": "Квартал новых домов, строительство 2024–2025",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "New housing block, construction 2024–2025",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -1551,7 +1551,7 @@
     "ndvi_now": 0.374,
     "ndvi_baseline": 0.799,
     "area_m2": 46369,
-    "land": "BRP: Grasland, tijdelijk (сравнение с 11 полями той же культуры)",
+    "land": "BRP: Grasland, tijdelijk (compared with 11 fields of the same crop)",
     "rank": 6,
     "lon": 4.90666,
     "lat": 51.413277,
@@ -1559,8 +1559,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "agriculture",
-    "review_note": "Временный луг: в 2023 пашня, в 2024 молодой посев",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Temporary grassland: arable land in 2023, young sowing in 2024",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -1650,7 +1650,7 @@
     "ndvi_now": 0.437,
     "ndvi_baseline": 0.729,
     "area_m2": 2000,
-    "land": "вне полей BRP",
+    "land": "outside BRP fields",
     "recovered_next_year": false,
     "rank": 7,
     "lon": 4.923056,
@@ -1659,8 +1659,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "unexplained",
-    "review_note": "Полоса в поле у фермы, причина не видна",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Strip in a field near a farm, no visible cause",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -1709,8 +1709,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "unexplained",
-    "review_note": "Квадратное нарушенное пятно в поле кукурузы в 2024, в 2025 нет",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Square disturbed patch in a maize field in 2024, gone in 2025",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -1766,7 +1766,7 @@
     "ndvi_now": 0.486,
     "ndvi_baseline": 0.71,
     "area_m2": 800,
-    "land": "вне полей BRP",
+    "land": "outside BRP fields",
     "recovered_next_year": false,
     "rank": 9,
     "lon": 4.927018,
@@ -1775,8 +1775,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "unexplained",
-    "review_note": "Тёмное пятно у края поля рядом с домами в 2024",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Dark patch at a field edge next to houses in 2024",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -2143,7 +2143,7 @@
     "ndvi_now": 0.455,
     "ndvi_baseline": 0.799,
     "area_m2": 89973,
-    "land": "BRP: Grasland, tijdelijk (сравнение с 11 полями той же культуры)",
+    "land": "BRP: Grasland, tijdelijk (compared with 11 fields of the same crop)",
     "rank": 10,
     "lon": 4.920738,
     "lat": 51.417924,
@@ -2151,8 +2151,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "agriculture",
-    "review_note": "Временный луг, в 2025 скошен или убран",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Temporary grassland, mown or harvested in 2025",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -2262,7 +2262,7 @@
     "ndvi_now": 0.64,
     "ndvi_baseline": 0.795,
     "area_m2": 4195,
-    "land": "вне полей BRP",
+    "land": "outside BRP fields",
     "recovered_next_year": false,
     "rank": 11,
     "lon": 4.933994,
@@ -2271,8 +2271,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "construction",
-    "review_note": "Пустырь расчищен до песка в 2024–2025",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Vacant lot cleared to sand in 2024–2025",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -2328,7 +2328,7 @@
     "ndvi_now": 0.545,
     "ndvi_baseline": 0.732,
     "area_m2": 700,
-    "land": "вне полей BRP",
+    "land": "outside BRP fields",
     "recovered_next_year": false,
     "rank": 12,
     "lon": 4.911518,
@@ -2337,8 +2337,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "yard",
-    "review_note": "Участок дома в лесу, изменения в саду",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "House plot in the forest, changes in the garden",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -2402,7 +2402,7 @@
     "ndvi_now": 0.221,
     "ndvi_baseline": 0.553,
     "area_m2": 600,
-    "land": "вне полей BRP",
+    "land": "outside BRP fields",
     "recovered_next_year": false,
     "rank": 13,
     "lon": 4.930391,
@@ -2411,8 +2411,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "construction",
-    "review_note": "Край стройплощадки нового квартала",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Edge of the building site of a new housing block",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -2469,8 +2469,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "agriculture",
-    "review_note": "Колея или канава поперёк поля кукурузы",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Track or ditch across a maize field",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -2527,8 +2527,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "agriculture",
-    "review_note": "Полоса луга с другим режимом использования",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Grassland strip under a different use",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -2568,7 +2568,7 @@
     "ndvi_now": 0.726,
     "ndvi_baseline": 0.815,
     "area_m2": 400,
-    "land": "вне полей BRP",
+    "land": "outside BRP fields",
     "recovered_next_year": false,
     "rank": 16,
     "lon": 4.931795,
@@ -2577,8 +2577,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "construction",
-    "review_note": "Опушка у земляных работ на соседнем поле",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Forest edge by earthworks in the neighbouring field",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -2977,7 +2977,7 @@
     "ndvi_now": 0.356,
     "ndvi_baseline": 0.753,
     "area_m2": 42949,
-    "land": "BRP: Aardappelen, consumptie (сравнение с 13 полями той же культуры)",
+    "land": "BRP: Aardappelen, consumptie (compared with 13 fields of the same crop)",
     "rank": 17,
     "lon": 4.931319,
     "lat": 51.425718,
@@ -2985,8 +2985,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "agriculture",
-    "review_note": "Картофель, неоднородное поле",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Potatoes, uneven field",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -3089,7 +3089,7 @@
     "ndvi_now": 0.382,
     "ndvi_baseline": 0.753,
     "area_m2": 29979,
-    "land": "BRP: Aardappelen, consumptie (сравнение с 13 полями той же культуры)",
+    "land": "BRP: Aardappelen, consumptie (compared with 13 fields of the same crop)",
     "rank": 18,
     "lon": 4.927396,
     "lat": 51.415862,
@@ -3097,8 +3097,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "agriculture",
-    "review_note": "Картофель, зелёное пятно посреди поля в 2024",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Potatoes, green patch in the middle of the field in 2024",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   }
  ]

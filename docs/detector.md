@@ -1,84 +1,84 @@
-# Поиск по территории: участки для проверки
+# Area search: plots to check
 
-`detector/` ищет на заданной территории места, где растительность пропала и это не объясняется сезоном, уборкой, покосом или сменой культуры. Результат — GeoJSON «участки для проверки» с оценкой для карты алертов (#4). Сам факт сброса он не устанавливает, решение принимает человек.
+`detector/` searches a given area for places where vegetation disappeared and the season, harvest, mowing or a crop change do not explain it. The output is a "plots to check" GeoJSON with a score for the alert map (#4). It does not establish that a dump happened; a person makes the decision.
 
-## Главное ограничение
+## Main limitation
 
-- **Масштаб сброса.** Слив отходов занимает единицы или десятки м², а пиксель Sentinel-2 — 100 м². Такие сбросы спутник не видит.
-- **Масштаб, который спутник видит.** Сотни и тысячи м² теряют растительность и по законным причинам, причём сильнее. Уборка, покос, вспашка и смена культуры снижают NDVI на 0.3–0.5 на тысячах полей каждый сезон. Сброс, если он заметен, даёт около 0.1.
-- **Подтверждённые случаи.** В Халстерене, Рейсбергене и на поле Q203 в Барле-Нассау в момент события сигнала нет. Метод уверенно ловит только последствия: вырубку и выемку грунта при санации.
+- **Scale of a dump.** A waste spill covers a few to a few tens of m², while a Sentinel-2 pixel is 100 m². The satellite does not see such dumps.
+- **The scale the satellite does see.** Hundreds and thousands of m² also lose vegetation for legitimate reasons, and more strongly. Harvest, mowing, ploughing and crop changes lower NDVI by 0.3–0.5 on thousands of fields every season. A dump, if visible at all, gives about 0.1.
+- **Confirmed cases.** At Halsteren, Rijsbergen and field Q203 in Baarle-Nassau there is no signal at the time of the event. The method reliably catches only the aftermath: felling and soil excavation during remediation.
 
-Поэтому детектор сначала отвечает на вопрос, что на участке ожидаемо, и только потом ищет отклонения.
+So the detector first answers what is expected on a plot, and only then looks for deviations.
 
-## Метод
+## Method
 
-1. **Сцены.** Earth Search даёт сцены Sentinel-2 L2A за сезон (по умолчанию апрель–сентябрь) в году анализа, базовых годах и следующем году. Для каждой даты и тайла выбирается самая новая обработка. Сцены с облачностью тайла выше 90% отбрасываются после этого выбора. Детектор использует тайл, покрывающий весь bbox, и просит разделить область, если одного тайла недостаточно. SCL оставляет растительность (4) и открытый грунт (5). Маски полос и смещение BOA учитываются при расчёте NDVI. [Коллекция Earth Search](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a)
-2. **Поля BRP.** Границы полей и заявленная культура по годам берутся из [BRP Gewaspercelen (RVO, PDOK)](https://service.pdok.nl/rvo/gewaspercelen/atom/basisregistratie_gewaspercelen_brp.xml). Читаются только нужные страницы GeoPackage через R-tree, без скачивания файла целиком. GeoPackage опубликованы с 2020 года, для более ранних лет используются поля 2020 года.
-3. **Остаток пикселя на каждой дате.**
-   - Внутри поля BRP: NDVI пикселя минус медиана своего поля на ту же дату. Покос, уборка и вспашка затрагивают поле целиком и в остатке не видны. Пятно внутри поля или у его края видно.
-   - Вне полей (лес, обочины, природа): NDVI минус среднее по пикселям вне полей в радиусе 250 м. Лес по CLMS LC100 сравнивается только с лесом, остальное — с остальным.
-   - Крайний пиксель внутри каждого поля исключается из сравнения, в том числе вдоль границы двух полей.
-   - Дороги и здания OSM (архив Noord-Brabant 2019) исключаются и из кандидатов, и из всех опорных значений. Маски берутся из `ndvi_masks.masks_for_bbox` ([docs/ndvi.md](ndvi.md)). За пределами этого OSM-архива маски недоступны, и поиск работает только по BRP (`--no-masks` отключает маски явно).
-4. **Сравнение с прошлыми годами.** Для каждого пикселя сезонный остаток в год анализа сравнивается как минимум с двумя доступными базовыми сезонами с тем же типом опоры (своё поле или местность вне полей). Разброс оценивается по MAD между годами, нижняя граница 0.03. Для кандидата нужны `z ≤ −4`, падение остатка не меньше 0.15, базовый NDVI не ниже 0.4 и снижение самого NDVI относительно тех же базовых сезонов. В GeoJSON это снижение хранится в `ndvi_drop`, а снижение остатка в `residual_drop`. Нужно не меньше четырёх пикселей с центром внутри bbox. Геометрия пятна обрезается по bbox.
-5. **Поле целиком.** Медиана поля сравнивается с участками той же культуры в том же году. В сравнении участвует не меньше пяти полей. Для кандидата и каждого поля сравнения нужны минимум 20 пригодных пикселей внутри bbox, покрывающих не меньше 60% полной площади поля. В `ndvi_drop` для `field` записывается отставание от медианы полей той же культуры.
-6. **Восстановление.** Для пятен сравнивается остаток следующего года с базовым. Если доступных наблюдений с тем же типом опоры меньше чем на половине пикселей пятна, поле `recovered_next_year` в GeoJSON отсутствует.
+1. **Scenes.** Earth Search provides Sentinel-2 L2A scenes for the season (April–September by default) in the analysis year, the baseline years and the following year. For each date and tile the newest processing is selected. Scenes with tile cloud cover above 90% are dropped after that selection. The detector uses a tile that covers the whole bbox and asks you to split the area if one tile is not enough. SCL keeps vegetation (4) and bare soil (5). Band masks and the BOA offset are taken into account when computing NDVI. [Earth Search collection](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a)
+2. **BRP fields.** Field boundaries and the declared crop per year come from [BRP Gewaspercelen (RVO, PDOK)](https://service.pdok.nl/rvo/gewaspercelen/atom/basisregistratie_gewaspercelen_brp.xml). Only the needed GeoPackage pages are read through the R-tree, without downloading the whole file. GeoPackages are published from 2020; earlier years use the 2020 fields.
+3. **Pixel residual on each date.**
+   - Inside a BRP field: pixel NDVI minus the median of its own field on the same date. Mowing, harvest and ploughing affect the whole field and do not show in the residual. A patch inside the field or at its edge does.
+   - Outside fields (forest, verges, nature): NDVI minus the mean of non-field pixels within 250 m. Forest according to CLMS LC100 is compared only with forest, the rest with the rest.
+   - The edge pixel inside each field is excluded from the comparison, including along the border between two fields.
+   - OSM roads and buildings (Noord-Brabant 2019 archive) are excluded both from candidates and from all reference values. The masks come from `ndvi_masks.masks_for_bbox` ([docs/ndvi.md](ndvi.md)). Outside this OSM archive the masks are unavailable, and the search runs on BRP alone (`--no-masks` turns the masks off explicitly).
+4. **Comparison with earlier years.** For each pixel the seasonal residual in the analysis year is compared with at least two available baseline seasons with the same reference type (own field or non-field land). The spread is estimated from the MAD between years, with a floor of 0.03. A candidate needs `z ≤ −4`, a residual drop of at least 0.15, baseline NDVI of at least 0.4, and a drop of NDVI itself relative to the same baseline seasons. In the GeoJSON this drop is stored in `ndvi_drop`, and the residual drop in `residual_drop`. At least four pixels with centres inside the bbox are required. The patch geometry is clipped to the bbox.
+5. **Whole field.** The field median is compared with parcels of the same crop in the same year. At least five fields take part in the comparison. The candidate and every comparison field need at least 20 usable pixels inside the bbox covering at least 60% of the full field area. For `field`, `ndvi_drop` holds the gap to the median of fields with the same crop.
+6. **Recovery.** For patches, the next year's residual is compared with the baseline. If observations with the same reference type are available for fewer than half of the patch pixels, the `recovered_next_year` field is absent from the GeoJSON.
 
-## Проверка на Халстерене
+## Halsteren check
 
-Участок около 1,4×1,3 км вокруг ямы с отходами переработки кокаина ([docs/halsteren.md](halsteren.md)). Год анализа 2024, базовые годы 2021–2023, 139 сцен.
+An area of about 1.4×1.3 km around the pit with cocaine-processing waste ([docs/halsteren.md](halsteren.md)). Analysis year 2024, baseline years 2021–2023, 139 scenes.
 
-| № | Оценка | Площадь | Где | Восстановилось в 2025 |
+| No. | Score | Area | Where | Recovered in 2025 |
 |---|---:|---:|---|---|
-| 1 | 9.51 | 600 м² | луг BRP к северо-востоку от ямы | нет |
-| 2 | 6.29 | 2100 м² | лес (CLMS) вне полей, пересекает полигон выемки | нет |
+| 1 | 9.51 | 600 m² | BRP grassland north-east of the pit | no |
+| 2 | 6.29 | 2100 m² | forest (CLMS) outside fields, intersects the excavation polygon | no |
 
-![Халстерен: NDVI базовых лет, 2024 и z остатка](detector_halsteren_2024.png)
+![Halsteren: NDVI of baseline years, 2024 and residual z](detector_halsteren_2024.png)
 
-[GeoJSON кандидатов](detector_halsteren_2024.geojson) — пример выхода для карты алертов.
+[Candidate GeoJSON](detector_halsteren_2024.geojson) — sample output for the alert map.
 
-Кандидат 2 пересекает зону документированной выемки грунта (ноябрь–декабрь 2023). Причина изменения на участке 1 требует проверки по [ортофото PDOK](https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?SERVICE=WMS&REQUEST=GetCapabilities).
+Candidate 2 intersects the documented soil excavation zone (November–December 2023). The cause of the change at plot 1 needs checking against the [PDOK orthophoto](https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?SERVICE=WMS&REQUEST=GetCapabilities).
 
-## Проверка на Барле-Нассау
+## Baarle-Nassau check
 
-Окно 3,5×3,3 км (`4.885,51.412,4.935,51.442`) занимает около 11,6 км². Около 7,6 км² внутри окна приходятся на участки BRP 2024 года. Год анализа 2024, базовые годы 2021–2023, 252 сцены. Маски исключили 21 100 пикселей дорог и зданий.
+The 3.5×3.3 km window (`4.885,51.412,4.935,51.442`) covers about 11.6 km². About 7.6 km² of the window are 2024 BRP parcels. Analysis year 2024, baseline years 2021–2023, 252 scenes. The masks excluded 21,100 road and building pixels.
 
-На Q203 NFI обнаружил метамфетамин в пробе грунта в марте 2024 года. На Gorpeind он обнаружен в одной пробе навоза с поверхности в мае. Пробы грунта в местах инъекции навоза на Gorpeind дали отрицательный результат. [Решение по Q203](https://www.raadvanstate.nl/uitspraken/@148502/202500044-1-r4-en-202500045-1-r4/) · [Решение по Gorpeind, §6.1](https://www.raadvanstate.nl/uitspraken/@148195/202407589-1-r4/)
+On Q203 NFI found methamphetamine in a soil sample in March 2024. On Gorpeind it was found in one surface manure sample in May. Soil samples at the manure injection points on Gorpeind were negative. [Ruling on Q203](https://www.raadvanstate.nl/uitspraken/@148502/202500044-1-r4-en-202500045-1-r4/) · [Ruling on Gorpeind, §6.1](https://www.raadvanstate.nl/uitspraken/@148195/202407589-1-r4/)
 
-Детектор выделил 18 участков для проверки.
-- 14 пятен общей площадью около 2,5 га. Семь из них лежат кучно на северо-востоке участка (51.434–51.442 N, 4.921–4.934 E), вне полей BRP; что там происходит, нужно проверить по ортофото. Внутри полей BRP пятен 3 (кукуруза, луг), все к 2025 году восстановились.
-- 4 поля целиком: два поля временного луга сравнивались с 11 такими же полями, два поля картофеля — с 13.
+The detector flagged 18 plots to check.
+- 14 patches with a total area of about 2.5 ha. Seven of them cluster in the north-east of the window (51.434–51.442 N, 4.921–4.934 E), outside BRP fields; what is going on there needs checking against orthophotos. Inside BRP fields there are 3 patches (maize, grassland), all recovered by 2025.
+- 4 whole fields: two temporary grassland fields were compared with 11 fields of the same kind, two potato fields with 13.
 
-Ни один кандидат не пересекает Q203 или Gorpeind. Заявленные в BRP культуры приведены по годам.
+No candidate intersects Q203 or Gorpeind. The crops declared in BRP are listed by year.
 
-| Год | Q203 | Gorpeind (Q802, Q870, Q921) |
+| Year | Q203 | Gorpeind (Q802, Q870, Q921) |
 |---|---|---|
-| 2021 | сахарная свёкла | морковь |
-| 2022 | картофель | картофель |
-| 2023 | кукуруза на силос | кукуруза на зерно |
-| 2024 | лук | итальянский райграс (покровная культура) |
-| 2025 | сахарная свёкла | кукуруза на силос |
+| 2021 | sugar beet | carrots |
+| 2022 | potatoes | potatoes |
+| 2023 | silage maize | grain maize |
+| 2024 | onions | Italian ryegrass (cover crop) |
+| 2025 | sugar beet | silage maize |
 
-В 2024 году BRP указывает лук на Q203. Различия в культурах могут влиять на сравнение с соседними полями. Q203 прошло проверку покрытия и вошло в группу из шести луковых полей, считая само Q203. Условия алерта для Q203 не выполнились. Для итальянского райграса с кодом BRP как у Gorpeind подошли четыре поля, считая само Gorpeind. Этого недостаточно для сравнения целых полей. По данным Sentinel-2 в этом прогоне на Q203 и Gorpeind кандидаты не выделились.
+In 2024 BRP lists onions on Q203. Crop differences can affect the comparison with neighbouring fields. Q203 passed the coverage check and joined a group of six onion fields, Q203 included. The alert conditions for Q203 were not met. For Italian ryegrass with the same BRP code as Gorpeind, four fields qualified, Gorpeind included. That is not enough for a whole-field comparison. In this run the Sentinel-2 data produced no candidates on Q203 or Gorpeind.
 
-![Барле-Нассау: NDVI базовых лет, 2024 и z остатка](detector_baarle_2024.png)
+![Baarle-Nassau: NDVI of baseline years, 2024 and residual z](detector_baarle_2024.png)
 
-[GeoJSON кандидатов](detector_baarle_2024.geojson)
+[Candidate GeoJSON](detector_baarle_2024.geojson)
 
-## Проверка известных участков (`site.py`)
+## Known-site check (`site.py`)
 
-`site.py` нужен для перекрёстной проверки работы `ndvi_*.py`. Для каждого участка и каждой сцены (все сезоны) он сравнивает медиану NDVI участка с медианой «похожих соседей». Это четверть пикселей кольца 20–300 м, которые в базовый период ближе всего повторяли участок. Разность моделируется уровнем и годовой гармоникой. Алерт поднимается, когда медиана z по трём сценам подряд не выше −3.
+`site.py` cross-checks the `ndvi_*.py` results. For each site and each scene (all seasons) it compares the site's median NDVI with the median of "similar neighbours": a quarter of the pixels in a 20–300 m ring that tracked the site most closely during the baseline period. The difference is modelled with a level and an annual harmonic. An alert is raised when the median z over three consecutive scenes is at most −3.
 
-| Участок | Сцен | Алерты в базовый период | Сигнал в течение года после события |
+| Site | Scenes | Alerts in the baseline period | Signal within a year after the event |
 |---|---:|---:|---|
-| Халстерен | 160 | 0 | нет; устойчивый алерт с 2023-10-07 (санация) |
-| Рейсберген | 317 | 0 | нет (min z −1.1) |
-| Барле-Нассау Q203 | 283 | 0 | нет (min z −1.6) |
-| Барле-Нассау R765 | 285 | 0 | нет (min z −1.2) |
-| Барле-Нассау Gorpeind | 294 | 11 | нет (min z −1.7) |
+| Halsteren | 160 | 0 | no; persistent alert from 2023-10-07 (remediation) |
+| Rijsbergen | 317 | 0 | no (min z −1.1) |
+| Baarle-Nassau Q203 | 283 | 0 | no (min z −1.6) |
+| Baarle-Nassau R765 | 285 | 0 | no (min z −1.2) |
+| Baarle-Nassau Gorpeind | 294 | 11 | no (min z −1.7) |
 
-На Gorpeind 11 алертов пришлись на базовый период. Смена культур могла повлиять на результат. Для сопоставления полей по культурам используйте `scan.py` с BRP.
+On Gorpeind the 11 alerts fell in the baseline period. Crop changes may have affected the result. To compare fields by crop, use `scan.py` with BRP.
 
-## Запуск
+## Running
 
 ```sh
 python3 -m venv .venv
@@ -87,11 +87,11 @@ python3 -m venv .venv
 .venv/bin/python -m detector.site --case nl-halsteren-2021
 ```
 
-Результаты сохраняются в `data/scan/<name>/` (`alerts.geojson`, `preview.png`) и `data/detector/<case>/`. Кэш сцен и BRP хранится в `data/cache/`, повторный запуск сеть почти не использует. Первый прогон участка 2×2 км за пять сезонов занимает 5–10 минут.
+Results are saved to `data/scan/<name>/` (`alerts.geojson`, `preview.png`) and `data/detector/<case>/`. The scene and BRP cache lives in `data/cache/`, so a repeated run hardly uses the network. The first run for a 2×2 km area over five seasons takes 5–10 minutes.
 
-## Что дальше
+## Next steps
 
-- Расширить окно в Барле-Нассау, чтобы набралось не меньше пяти пригодных полей с тем же кодом культуры, что у Gorpeind.
-- Загружать годы BRP параллельно: с 2023 года GeoPackage весит около 3 ГБ, и на участок 3×3 км уходит до 20 минут на год.
-- Добавить NBR (B12) как маску пожаров.
-- Добавить Sentinel-1 для сезонов с малым числом чистых сцен.
+- Widen the Baarle-Nassau window so that at least five usable fields with the same crop code as Gorpeind are available.
+- Load BRP years in parallel: from 2023 a GeoPackage is about 3 GB, and a 3×3 km area takes up to 20 minutes per year.
+- Add NBR (B12) as a fire mask.
+- Add Sentinel-1 for seasons with few clear scenes.

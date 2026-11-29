@@ -209,8 +209,8 @@ def scan(bbox_ll, year, window, baseline_years, radius, z_thr, drop_thr, min_pix
             "ndvi_baseline": round(float(np.nanmedian(base_ndvi[region])), 3),
             "area_m2": round(poly.area),
             "land": (f"BRP: {parts_now[pid - 1]['crop']}" if pid else
-                     ("лес (CLMS), вне полей BRP" if forest is not None and forest[region].mean() > 0.5
-                      else "вне полей BRP")),
+                     ("forest (CLMS), outside BRP fields" if forest is not None and forest[region].mean() > 0.5
+                      else "outside BRP fields")),
         }
         if drop_next is not None:
             observed = drop_next[region]
@@ -246,7 +246,7 @@ def scan(bbox_ll, year, window, baseline_years, radius, z_thr, drop_thr, min_pix
                 "kind": "field", "score": round(-fz, 2), "ndvi_drop": round(centre - v, 3),
                 "ndvi_now": round(v, 3), "ndvi_baseline": round(centre, 3),
                 "area_m2": round(field_areas[pid]),
-                "land": f"BRP: {part['crop']} (сравнение с {len(peers)} полями той же культуры)",
+                "land": f"BRP: {part['crop']} (compared with {len(peers)} fields of the same crop)",
             }))
 
     features.sort(key=lambda f: -f[1]["score"])
@@ -275,16 +275,16 @@ def preview(path, name, base, now, z, hit, labels, z_thr):
 
     edges = ndimage.morphological_gradient(np.maximum(labels, 0), size=2) > 0
     fig, axes = plt.subplots(1, 3, figsize=(16, 5.6))
-    panels = ((base, "NDVI, базовые годы (медиана сезона)", dict(vmin=0, vmax=0.9, cmap="YlGn")),
-              (now, "NDVI, год анализа", dict(vmin=0, vmax=0.9, cmap="YlGn")),
-              (z, f"z остатка (≤ {z_thr} — кандидат); контуры — пятна", dict(vmin=-8, vmax=8, cmap="RdBu")))
+    panels = ((base, "NDVI, baseline years (seasonal median)", dict(vmin=0, vmax=0.9, cmap="YlGn")),
+              (now, "NDVI, analysis year", dict(vmin=0, vmax=0.9, cmap="YlGn")),
+              (z, f"residual z (≤ {z_thr} = candidate); outlines = patches", dict(vmin=-8, vmax=8, cmap="RdBu")))
     for ax, (data, title, kw) in zip(axes, panels):
         im = ax.imshow(data, **kw)
         ax.contour(edges, levels=[0.5], colors="0.3", linewidths=0.3)
         ax.set_title(title, fontsize=10); ax.set_xticks([]); ax.set_yticks([])
         fig.colorbar(im, ax=ax, shrink=0.8)
     axes[2].contour(hit, levels=[0.5], colors="k", linewidths=1)
-    fig.suptitle(f"{name} — серые линии: границы полей BRP")
+    fig.suptitle(f"{name} — grey lines: BRP field boundaries")
     fig.tight_layout()
     fig.savefig(path, dpi=100)
     plt.close(fig)

@@ -47,8 +47,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "yard",
-    "review_note": "Луг у манежа: в 2024–2025 трава выбита до грунта, похоже на выгул лошадей",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Grassland by a riding arena: in 2024–2025 the grass is trampled to bare ground, looks like a horse paddock",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   },
   {
@@ -160,7 +160,7 @@
     "ndvi_now": 0.371,
     "ndvi_baseline": 0.732,
     "area_m2": 2100,
-    "land": "лес (CLMS), вне полей BRP",
+    "land": "forest (CLMS), outside BRP fields",
     "recovered_next_year": false,
     "rank": 2,
     "lon": 4.309527,
@@ -169,8 +169,8 @@
     "window": "04-01/09-30",
     "baseline_years": "2021-2023",
     "review_class": "remediation",
-    "review_note": "Вырубка и выемка грунта на месте ямы с отходами (санация XI–XII 2023)",
-    "review_source": "визуально по PDOK Luchtfoto 2023–2025, без полевой проверки"
+    "review_note": "Felling and soil excavation at the waste pit (remediation XI–XII 2023)",
+    "review_source": "visual check of PDOK Luchtfoto 2023–2025, no field check"
    }
   }
  ]
