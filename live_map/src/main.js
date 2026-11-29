@@ -501,6 +501,7 @@ function displayCatalog(catalog) {
 
 async function runScan(catalog) {
   if (running || !ui.end.reportValidity()) return;
+  stopPicking();
   probe?.abort();
   const controller = new AbortController();
   running = controller;
@@ -555,7 +556,15 @@ async function refreshCatalog(auto = false) {
 }
 
 function fit() { map.fitBounds(leafletBounds(area), { padding: [38, 38], maxZoom: 16 }); }
+// Leave "Pick centre" mode. Every way of changing the area or starting a scan
+// ends it; otherwise result buttons and cards stay blocked by `selecting`.
+function stopPicking() {
+  selecting = false;
+  ui.pick.setAttribute('aria-pressed', 'false');
+  ui.map.classList.remove('map-picking');
+}
 function changeArea(bounds) {
+  stopPicking();
   area = bounds;
   scannedProduct = null;
   boundary.setBounds(leafletBounds(area));
@@ -653,9 +662,6 @@ map.on('click', ({ latlng: { lat, lng } }) => {
     showStatus('Pick a centre within the Netherlands or Belgium.', true);
     return;
   }
-  selecting = false;
-  ui.pick.setAttribute('aria-pressed', 'false');
-  ui.map.classList.remove('map-picking');
   ui.region.value = 'custom';
   changeArea([lng - 0.01, lat - 0.006, lng + 0.01, lat + 0.006]);
   refreshCatalog();

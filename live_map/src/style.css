@@ -263,7 +263,14 @@ progress { position: absolute; left: 0; bottom: -7px; width: 100%; height: 3px; 
 .comparison-modal-frames[data-view=swipe] > * { grid-area: 1 / 1; }
 .comparison-modal-frames[data-view=swipe] figure { width: 100%; }
 .comparison-modal-frames[data-view=swipe] :nth-child(2) > .comparison-image { clip-path: inset(0 0 0 var(--split)); }
-.comparison-modal-frames[data-view=swipe] :nth-child(2) > figcaption { text-align: right; }
+/* Both frames share one cell in swipe mode, so each caption gets its own half
+   of the width (left: seasonal, right: analysis) and wraps instead of overlapping. */
+.comparison-modal-frames[data-view=swipe] figcaption {
+  width: calc(50% - 6px);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.comparison-modal-frames[data-view=swipe] :nth-child(2) > figcaption { margin-left: auto; text-align: right; }
 .comparison-split { display: none; }
 [data-view=swipe] .comparison-split { position: relative; display: block; align-self: start; aspect-ratio: var(--comparison-aspect, 1); isolation: isolate; }
 .comparison-split input {
