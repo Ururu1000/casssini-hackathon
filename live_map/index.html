@@ -8,7 +8,7 @@
 </head>
 <body>
   <header class="masthead">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">◈</span><strong>CASSINI</strong></div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><strong>CASSINI</strong></div>
     <h1>Vegetation change map</h1>
     <div class="mission">Copernicus Sentinel‑2</div>
   </header>
@@ -29,7 +29,7 @@
           <label class="input-label" for="end">Through date (UTC)</label>
           <input id="end" type="date" required>
         </div>
-        <div class="scan-actions">
+        <div class="scan-actions" role="group" aria-label="Scan actions">
           <button id="run" class="primary" type="button">Scan area</button>
           <button id="stop" class="primary" type="button" hidden>Stop scan</button>
           <button id="historical" class="quiet" type="button">Try 2024 example</button>
@@ -53,14 +53,14 @@
     </section>
     <section class="map-pane" aria-label="Plot map">
       <div id="map" aria-label="Interactive map"></div>
-      <div class="map-tools">
+      <div class="map-tools" role="group" aria-label="Map controls">
         <button id="fit" class="map-button" type="button">Fit area</button>
         <button id="pick" class="map-button" type="button" aria-pressed="false">Pick centre</button>
         <details class="disclosure layers">
           <summary>Layers</summary>
           <div class="disclosure-body">
-            <label class="toggle"><input id="context" type="checkbox" checked> Archived plots</label>
-            <label class="toggle"><input id="detector" type="checkbox" checked> Detector candidates</label>
+            <label class="toggle"><i class="swatch archive" aria-hidden="true"></i> Archived plots <input id="context" type="checkbox" checked></label>
+            <label class="toggle"><i class="swatch unexplained" aria-hidden="true"></i> Detector candidates <input id="detector" type="checkbox" checked></label>
           </div>
         </details>
       </div>
@@ -80,7 +80,10 @@
         <div id="detail-content"></div>
       </div>
       <div class="results">
-        <p id="empty">Scan the area to find changes, or select a plot on the map to see its details.</p>
+        <div class="review-empty">
+          <span class="empty-mark" aria-hidden="true">⌖</span>
+          <p id="empty">Scan the area to find changes, or select a plot on the map to see its details.</p>
+        </div>
         <ol id="result-list" aria-label="Scan results"></ol>
       </div>
       <section id="comparison" aria-labelledby="comparison-title" hidden>
@@ -106,7 +109,17 @@
         <h2 id="comparison-modal-title">Sentinel‑2 image comparison</h2>
         <button id="comparison-modal-close" class="comparison-expand" type="button" autofocus>Close</button>
       </header>
-      <div id="comparison-modal-frames" class="comparison-modal-frames"></div>
+      <fieldset id="comparison-modes" class="comparison-modes">
+        <legend class="visually-hidden">Comparison view</legend>
+        <label><input class="visually-hidden" type="radio" name="comparison-view" value="swipe" checked><span>Swipe</span></label>
+        <label><input class="visually-hidden" type="radio" name="comparison-view" value="paired"><span>Side by side</span></label>
+      </fieldset>
+      <div id="comparison-modal-frames" class="comparison-modal-frames" data-view="swipe">
+        <div id="comparison-split" class="comparison-split">
+          <input id="comparison-divider" type="range" min="0" max="100" value="50" aria-label="Percentage of the earlier image shown">
+          <span aria-hidden="true"></span>
+        </div>
+      </div>
       <p id="comparison-modal-legend" class="comparison-legend" hidden><i class="swatch signal" aria-hidden="true"></i> NDVI decrease zones</p>
     </div>
   </dialog>

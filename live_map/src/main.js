@@ -13,7 +13,8 @@ const ui = Object.fromEntries(['map', 'fit', 'pick', 'end', 'region', 'run', 'st
   'auto', 'detector', 'detector-key', 'archive-key', 'signal-key', 'latest', 'used', 'checked', 'status', 'progress',
   'count', 'empty', 'result-list', 'results-title', 'detail', 'detail-content', 'detail-close',
   'comparison', 'comparison-status', 'comparison-frames', 'comparison-legend', 'comparison-expand',
-  'comparison-modal', 'comparison-modal-close', 'comparison-modal-frames', 'comparison-modal-legend']
+  'comparison-modal', 'comparison-modal-close', 'comparison-modal-frames', 'comparison-modal-legend',
+  'comparison-modes', 'comparison-split', 'comparison-divider']
   .map((id) => [id, byId(id)]));
 const inspectionHint = ui.empty.textContent;
 const archive = JSON.parse(archiveText);
@@ -364,6 +365,7 @@ function openComparisonModal() {
   ui['comparison-modal-frames'].replaceChildren(
     comparisonFrame('Seasonal image', beforeDate, before, grid),
     comparisonFrame('Analysis image', currentDate, current, grid, hasChanges, 'comparison-modal-legend'),
+    ui['comparison-split'],
   );
   ui['comparison-modal-legend'].hidden = !hasChanges;
   if (!ui['comparison-modal'].open) ui['comparison-modal'].showModal();
@@ -590,12 +592,30 @@ ui.run.addEventListener('click', () => runScan());
 ui.stop.addEventListener('click', () => running?.abort());
 ui['comparison-expand'].addEventListener('click', openComparisonModal);
 ui['comparison-modal-close'].addEventListener('click', () => ui['comparison-modal'].close());
+ui['comparison-modes'].addEventListener('change', ({ target }) => {
+  ui['comparison-modal-frames'].dataset.view = target.value;
+});
+ui['comparison-divider'].addEventListener('input', ({ target }) => {
+  ui['comparison-modal-frames'].style.setProperty('--split', `${target.value}%`);
+});
 ui['comparison-modal'].addEventListener('click', (event) => {
   if (event.target === ui['comparison-modal']) ui['comparison-modal'].close();
 });
 ui['comparison-modal'].addEventListener('close', () => {
   ui['comparison-modal-frames'].replaceChildren();
   ui['comparison-modal-legend'].hidden = true;
+});
+document.addEventListener('click', ({ target }) => {
+  for (const menu of document.querySelectorAll('.disclosure[open]')) {
+    if (!menu.contains(target)) menu.open = false;
+  }
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || ui['comparison-modal'].open) return;
+  const menu = document.querySelector('.disclosure[open]');
+  if (!menu) return;
+  menu.open = false;
+  menu.querySelector('summary').focus();
 });
 ui.region.addEventListener('change', () => {
   if (!regions[ui.region.value]) return;
