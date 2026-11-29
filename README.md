@@ -1,7 +1,7 @@
 # CASSINI Hackathon — satellite detector for drug-lab waste dumping
 
 > This file is the context for people and AI agents joining the project.
-> Read it in full before you start. Update the "Status" section when something changes.
+> Read it in full before you start.
 
 ## Project goal
 
@@ -44,17 +44,6 @@ Useful notebook examples:
 - https://github.com/Open-EO/openeo-community-examples/tree/main/python (folders `10_getting-started`, `50_thematic-notebooks`)
 - https://github.com/eu-cdse/notebook-samples (`openeo/`, `sentinelhub/`, `geo/`)
 
-### Pitfalls we already hit
-
-- openEO: `temporal_extent` must be a pair of dates in the same format (`["2026-10-05", "2026-10-06"]`).
-  Mixing a date and a datetime gives `500 TypeError: can't compare datetime.datetime to datetime.date`.
-- openEO login: use `authenticate_oidc_device(store_refresh_token=True)`, otherwise the token
-  is not stored and every script asks for the browser again. After the first login `authenticate_oidc()` is enough.
-  The token lives in `~/.local/share/openeo-python-client/` (outside the repository, one per person).
-- STAC: the `sentinel-5p-l2-no2-offl` collection appears with a delay; use `-nrti` for fresh data.
-- STAC `/collections` is paginated: use `?limit=500`. Frequent requests can get `429`.
-- STAC assets are `s3://` links (login needed); only `thumbnail` (343×343) is public.
-
 ## Repository layout
 
 ```
@@ -79,29 +68,3 @@ uv venv .venv && uv pip install --python .venv/bin/python openeo pillow rasterio
 .venv/bin/python login.py          # once; opens a link to log in to CDSE
 ```
 A CDSE account is free: https://dataspace.copernicus.eu
-
-## Status
-
-- [x] API reconnaissance; access to STAC/OData/openEO verified (November 2026)
-- [x] Downloaded a 10 m S2 chip through openEO (test point: the Frankfurter Kreuz motorway junction,
-      left over from the dropped idea of counting lorries)
-- [x] Ground truth collected for confirmed dumps in NL/BE with dates and georeferencing.
-      [Catalogue and sources](docs/dumping_cases.md) · [CSV](docs/dumping_cases.csv) · [Cadastral parcels](docs/dumping_parcels.geojson)
-- [x] 289 NDVI observations for five sites. At Halsteren a repeated signal appeared
-      after the remediation. [Results and chart](docs/ndvi.md) · [Case review](docs/case_review.csv)
-- [x] Pilot detector for given sites verified, with neighbour and seasonal controls,
-      SCL, CLMS forest/cropland and OSM roads/buildings. [Code](ndvi_anomaly.py) · [Masks for integration](ndvi_masks.py) · [Signal GeoJSON](docs/ndvi_alerts.geojson)
-- [x] Area search for "plots to check": pixel vs its own BRP field and surroundings,
-      field vs fields with the same crop, the same season in earlier years, recovery one year later.
-      Halsteren: the remediation of the dump site was found. Baarle-Nassau: 18 candidates in an 11.6 km² window,
-      the confirmed fields are not visible. [Method and results](docs/detector.md) ·
-      [Aerial-photo check of candidates](docs/detector_review.md)
-- [x] Interface prototype: map of "plots to check" alerts ([live_map](live_map/README.md))
-- [ ] Pitch
-
-## Rules for agents
-
-- Do not commit secrets, tokens or `.env`. Do not commit data (`data/`, `*.tif`).
-- Do not add AI authorship lines to commits and PRs (Co-Authored-By and the like).
-- Do not invent coordinates or dates of dumps — only from verifiable sources with a link.
-- Talk to the team in Russian.
