@@ -10,10 +10,13 @@ import baarleCandidates from '../../docs/detector_baarle_2024.geojson?raw';
 
 const byId = (id) => document.getElementById(id);
 const ui = Object.fromEntries(['map', 'fit', 'pick', 'end', 'region', 'run', 'stop', 'historical', 'context',
-  'auto', 'detector', 'detector-key', 'latest', 'used', 'checked', 'status', 'progress', 'count', 'empty', 'result-list', 'detail',
+  'auto', 'detector', 'detector-key', 'archive-key', 'signal-key', 'latest', 'used', 'checked', 'status', 'progress',
+  'count', 'empty', 'result-list', 'results-title', 'detail', 'detail-content', 'detail-close',
   'comparison', 'comparison-status', 'comparison-frames', 'comparison-legend', 'comparison-expand',
-  'comparison-modal', 'comparison-modal-close', 'comparison-modal-frames', 'comparison-modal-legend']
+  'comparison-modal', 'comparison-modal-close', 'comparison-modal-frames', 'comparison-modal-legend',
+  'comparison-modes', 'comparison-split', 'comparison-divider']
   .map((id) => [id, byId(id)]));
+const inspectionHint = ui.empty.textContent;
 const archive = JSON.parse(archiveText);
 const parcels = JSON.parse(parcelsText);
 const HOME = [4.300, 51.514, 4.320, 51.526];
@@ -55,6 +58,7 @@ let comparisonData = null;
 
 const leafletBounds = ([west, south, east, north]) => [[south, west], [north, east]];
 const map = L.map(ui.map, { scrollWheelZoom: true });
+new ResizeObserver(() => map.invalidateSize({ debounceMoveend: true })).observe(ui.map);
 map.createPane('detectorCandidates').style.zIndex = '410';
 map.createPane('liveSignals').style.zIndex = '420';
 const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -78,19 +82,31 @@ function appendLink(parent, name, href) {
   parent.append(link);
 }
 
-function details(title, rows, text, link, footer) {
+function details(layer, title, rows, text, link, footer) {
+  if (selecting) return;
+  if (layer !== 'signal') clearSignalSelection();
+  const content = ui['detail-content'];
   const attributes = document.createElement('dl');
   for (const [label, value] of rows) attributes.append(element('dt', label), element('dd', value));
-  ui.detail.replaceChildren(element('h3', title), attributes);
-  if (text) ui.detail.append(element('p', text));
+  content.replaceChildren(element('h3', title), attributes);
+  if (text) content.append(element('p', text));
   if (footer) {
     const note = element('p', footer);
     note.className = 'review-source';
-    ui.detail.append(note);
+    content.append(note);
   }
-  if (link) appendLink(ui.detail, ...link);
-  delete ui.detail.dataset.layer;
+  if (link) appendLink(content, ...link);
+  ui.detail.dataset.layer = layer;
   ui.detail.hidden = false;
+  if (ui.empty.textContent === inspectionHint) ui.empty.hidden = true;
+  ui.detail.scrollIntoView({ block: 'nearest' });
+}
+
+function closeDetails() {
+  clearSignalSelection();
+  ui.detail.hidden = true;
+  delete ui.detail.dataset.layer;
+  if (ui.empty.textContent === inspectionHint) ui.empty.hidden = false;
 }
 
 const historicLayer = L.geoJSON(archive, {
@@ -99,7 +115,7 @@ const historicLayer = L.geoJSON(archive, {
     layer.bindTooltip('Halsteren · archived signal');
     layer.on('click', () => {
       const p = feature.properties;
-      details('Halsteren · archived episode', [['First signal', p.first_candidate], ['Repeat', p.confirmed_on],
+      details('archive', 'Halsteren · archived episode', [['First signal', p.first_candidate], ['Repeat', p.confirmed_on],
         ['Drop relative to control', formatNDVI(p.max_gap_drop)]],
       'This episode from the published project results is linked to the documented felling and soil excavation during remediation.',
       ['Remediation materials', sources.halsteren]);
@@ -111,7 +127,7 @@ const parcelLayer = L.geoJSON(parcels, {
   onEachFeature(feature, layer) {
     const p = feature.properties;
     layer.bindTooltip(stations[p.case_id] ?? p.parcel_id);
-    layer.on('click', () => details(stations[p.case_id] ?? p.parcel_id,
+    layer.on('click', () => details('archive', stations[p.case_id] ?? p.parcel_id,
       [['Cadastral parcel', p.parcel_id]], 'Archived parcel outline. The actual affected area may be smaller.',
       ['PDOK geometry', p.source_url]));
   },
@@ -135,11 +151,10 @@ function candidateStyle({ properties: p }) {
 }
 
 function showCandidate(region, p) {
-  if (selecting) return;
   const review = reviewClasses.get(p.review_class) ?? unreviewed;
   const recovered = p.recovered_next_year === true ? 'Yes' : p.recovered_next_year === false ? 'No' : 'No data';
   const ndvi = `${optionalNumber(p.ndvi_baseline, formatNDVI)} → ${optionalNumber(p.ndvi_now, formatNDVI)}`;
-  details(`${region} · candidate No. ${p.rank ?? '—'}`, [
+  details('detector', `${region} · candidate No. ${p.rank ?? '—'}`, [
     ['Detector score', optionalNumber(p.score, formatNDVI)],
     ['Area', optionalNumber(p.area_m2, formatArea)],
     ['Type', p.kind === 'field' ? 'Field outline' : p.kind === 'patch' ? 'Patch' : '—'],
@@ -147,8 +162,6 @@ function showCandidate(region, p) {
     ['Recovered next year', recovered], ['Aerial-photo review', review.label],
   ], p.review_note, ['Aerial-photo review report', sources.detectorReview],
   p.review_source ?? (review === unreviewed ? null : 'Visual check of aerial photos, no field check'));
-  ui.detail.dataset.layer = 'detector';
-  ui.detail.scrollIntoView({ block: 'nearest' });
 }
 
 const detectorLayer = L.featureGroup([
@@ -194,14 +207,23 @@ const signalsLayer = L.geoJSON(null, {
   onEachFeature(feature, layer) { layer.on('click', () => selectSignal(feature, layer)); },
 }).addTo(map);
 
+function clearSignalSelection() {
+  if (!selectedSignalLayer) return;
+  selectedSignalLayer.setStyle(signalStyle(false, selectedSignalLayer.feature.properties.previousDate));
+  selectedSignalLayer = null;
+  ui['result-list'].querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
+  drawComparisonChanges();
+}
+
 function selectSignal({ properties: p }, layer) {
+  if (selecting) return;
   selectedSignalLayer = layer;
   signalsLayer.eachLayer((item) => item.setStyle(signalStyle(item === layer, item.feature.properties.previousDate)));
   drawComparisonChanges();
   for (const button of ui['result-list'].querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.rank === String(p.rank)));
   }
-  details(`Plot ${p.rank} · vegetation change`, [
+  details('signal', `Plot ${p.rank} · vegetation change`, [
     ['Sentinel‑2 image', p.date], ['Repeated on image', p.previousDate ?? 'Not yet'],
     ['Pixel area', formatArea(p.squareMeters)], ['Drop net of background', formatNDVI(p.drop)],
     ['NDVI on the image', formatNDVI(p.current)], ['NDVI in earlier seasons', formatNDVI(p.baseline)],
@@ -209,7 +231,7 @@ function selectSignal({ properties: p }, layer) {
   if (!ui.comparison.hidden) {
     const link = element('a', 'Compare images');
     link.href = '#comparison';
-    ui.detail.append(link);
+    ui['detail-content'].append(link);
   }
 }
 
@@ -231,6 +253,8 @@ function clearResults() {
   signalsLayer.clearLayers();
   ui['result-list'].replaceChildren();
   ui.detail.hidden = true;
+  delete ui.detail.dataset.layer;
+  ui['signal-key'].hidden = true;
   ui.comparison.hidden = true;
   ui['comparison-expand'].hidden = true;
   ui['comparison-frames'].replaceChildren();
@@ -238,7 +262,7 @@ function clearResults() {
   ui.count.textContent = '';
   ui.used.textContent = '—';
   ui.empty.hidden = false;
-  ui.empty.textContent = 'Run a scan to compare the images with the same period in earlier years.';
+  ui.empty.textContent = inspectionHint;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -341,6 +365,7 @@ function openComparisonModal() {
   ui['comparison-modal-frames'].replaceChildren(
     comparisonFrame('Seasonal image', beforeDate, before, grid),
     comparisonFrame('Analysis image', currentDate, current, grid, hasChanges, 'comparison-modal-legend'),
+    ui['comparison-split'],
   );
   ui['comparison-modal-legend'].hidden = !hasChanges;
   if (!ui['comparison-modal'].open) ui['comparison-modal'].showModal();
@@ -428,6 +453,7 @@ function renderResults(result) {
   }
   if (result.state !== 'ready') {
     ui.empty.textContent = labels[result.state];
+    ui.empty.hidden = false;
     showStatus(result.failures ? `${labels[result.state]} Scene files skipped due to errors: ${result.failures}.`
       : labels[result.state]);
     return;
@@ -435,11 +461,13 @@ function renderResults(result) {
   const { features, valid } = detectChanges(result);
   if (!valid) {
     ui.empty.textContent = 'Too few comparable pixels between the recent scene and the seasonal baseline.';
+    ui.empty.hidden = false;
     showStatus(ui.empty.textContent);
     return;
   }
   ui.count.textContent = String(features.length);
   ui.empty.hidden = Boolean(features.length);
+  ui['signal-key'].hidden = !features.length;
   ui.empty.textContent = 'No plots passed the change threshold in this run.';
   const shown = features.slice(0, 40);
   signalsLayer.addData({ type: 'FeatureCollection', features: shown });
@@ -473,11 +501,14 @@ function displayCatalog(catalog) {
 
 async function runScan(catalog) {
   if (running || !ui.end.reportValidity()) return;
+  stopPicking();
   probe?.abort();
   const controller = new AbortController();
   running = controller;
   clearResults();
+  ui.empty.textContent = 'Scan in progress. Detected plots will appear here.';
   [ui.run, ui.region, ui.end, ui.historical, ui.auto, ui.pick].forEach((control) => { control.disabled = true; });
+  ui.run.hidden = true;
   ui.stop.hidden = false;
   ui.progress.hidden = false;
   showStatus('Searching the Copernicus catalogue for scenes…');
@@ -490,12 +521,18 @@ async function runScan(catalog) {
     renderResults(result);
     await renderComparison(result, signal);
   } catch (error) {
+    if (!ui['result-list'].childElementCount && ui.comparison.hidden) {
+      ui.empty.textContent = inspectionHint;
+      ui.empty.hidden = !ui.detail.hidden;
+    }
     if (controller.signal.aborted) showStatus('Scan stopped.');
     else if (signal.aborted) showStatus('Timed out waiting for images. Try again.', true);
     else showStatus(`Scan interrupted. ${error.message}`, true);
   } finally {
     running = null;
     [ui.run, ui.region, ui.end, ui.historical, ui.auto, ui.pick].forEach((control) => { control.disabled = false; });
+    ui.run.hidden = false;
+    if (document.activeElement === ui.stop) ui.run.focus();
     ui.stop.hidden = true;
     ui.progress.hidden = true;
   }
@@ -512,14 +549,22 @@ async function refreshCatalog(auto = false) {
     controller.signal.throwIfAborted();
     const product = displayCatalog(catalog);
     if (auto && product && product.id !== scannedProduct) await runScan(catalog);
-    else if (!auto) showStatus(product ? 'Catalogue connected. You can check the area.' : labels.no_catalog);
+    else if (!auto) showStatus(product ? `Latest catalogue image · ${ui.latest.textContent}` : labels.no_catalog);
   } catch (error) {
     if (!controller.signal.aborted) showStatus(`The Copernicus catalogue is unavailable. ${error.message}`, true);
   }
 }
 
 function fit() { map.fitBounds(leafletBounds(area), { padding: [38, 38], maxZoom: 16 }); }
+// Leave "Pick centre" mode. Every way of changing the area or starting a scan
+// ends it; otherwise result buttons and cards stay blocked by `selecting`.
+function stopPicking() {
+  selecting = false;
+  ui.pick.setAttribute('aria-pressed', 'false');
+  ui.map.classList.remove('map-picking');
+}
 function changeArea(bounds) {
+  stopPicking();
   area = bounds;
   scannedProduct = null;
   boundary.setBounds(leafletBounds(area));
@@ -532,25 +577,54 @@ ui.end.min = '2019-01-01';
 ui.end.value = today();
 fit();
 ui.fit.addEventListener('click', fit);
-ui.context.addEventListener('change', () => ui.context.checked ? archiveLayers.addTo(map) : archiveLayers.remove());
+ui.context.addEventListener('change', () => {
+  ui['archive-key'].hidden = !ui.context.checked;
+  if (ui.context.checked) archiveLayers.addTo(map);
+  else {
+    archiveLayers.remove();
+    if (ui.detail.dataset.layer === 'archive') closeDetails();
+  }
+});
 ui.detector.addEventListener('change', () => {
   ui['detector-key'].hidden = !ui.detector.checked || !hasUnexplained;
   if (ui.detector.checked) detectorLayer.addTo(map);
   else {
     detectorLayer.remove();
-    if (ui.detail.dataset.layer === 'detector') ui.detail.hidden = true;
+    if (ui.detail.dataset.layer === 'detector') closeDetails();
   }
+});
+ui['detail-close'].addEventListener('click', () => {
+  closeDetails();
+  ui['results-title'].focus({ preventScroll: true });
 });
 ui.run.addEventListener('click', () => runScan());
 ui.stop.addEventListener('click', () => running?.abort());
 ui['comparison-expand'].addEventListener('click', openComparisonModal);
 ui['comparison-modal-close'].addEventListener('click', () => ui['comparison-modal'].close());
+ui['comparison-modes'].addEventListener('change', ({ target }) => {
+  ui['comparison-modal-frames'].dataset.view = target.value;
+});
+ui['comparison-divider'].addEventListener('input', ({ target }) => {
+  ui['comparison-modal-frames'].style.setProperty('--split', `${target.value}%`);
+});
 ui['comparison-modal'].addEventListener('click', (event) => {
   if (event.target === ui['comparison-modal']) ui['comparison-modal'].close();
 });
 ui['comparison-modal'].addEventListener('close', () => {
   ui['comparison-modal-frames'].replaceChildren();
   ui['comparison-modal-legend'].hidden = true;
+});
+document.addEventListener('click', ({ target }) => {
+  for (const menu of document.querySelectorAll('.disclosure[open]')) {
+    if (!menu.contains(target)) menu.open = false;
+  }
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || ui['comparison-modal'].open) return;
+  const menu = document.querySelector('.disclosure[open]');
+  if (!menu) return;
+  menu.open = false;
+  menu.querySelector('summary').focus();
 });
 ui.region.addEventListener('change', () => {
   if (!regions[ui.region.value]) return;
@@ -588,9 +662,6 @@ map.on('click', ({ latlng: { lat, lng } }) => {
     showStatus('Pick a centre within the Netherlands or Belgium.', true);
     return;
   }
-  selecting = false;
-  ui.pick.setAttribute('aria-pressed', 'false');
-  ui.map.classList.remove('map-picking');
   ui.region.value = 'custom';
   changeArea([lng - 0.01, lat - 0.006, lng + 0.01, lat + 0.006]);
   refreshCatalog();
